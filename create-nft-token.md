@@ -180,7 +180,7 @@ Along with the token creation, a Master Hedera Consensus Service (HCS) topic is 
 
 - **Message Format**  
   Each message captures the lifecycle event of a stone and includes:  
-  • `stone_id` → the unique identifier of the NFT  
+  • `umina_id` → the unique identifier of the stone (`achala_id` for a piece of jewelry)  
   • `event_type` → the type of lifecycle event (such as mint, cutting, artisan assignment, export)  
   • `timestamp` → the Hedera consensus timestamp for the event  
   • `actor_id` → the account or entity responsible for the event  
@@ -193,7 +193,7 @@ Along with the token creation, a Master Hedera Consensus Service (HCS) topic is 
 
 // Mint event: metadata birth certificate
 const mintMessage = {
-    stone_id: "UMINA-000124",
+    umina_id: "UMINA-000124",
     event_type: "mint",
     timestamp: new Date().toISOString(),
     actor_id: "0.0.123456",
@@ -205,7 +205,7 @@ const mintMessage = {
 
 // Export event: regulatory clearance
 const exportMessage = {
-    stone_id: "UMINA-000124",
+    umina_id: "UMINA-000124",
     event_type: "export",
     timestamp: new Date().toISOString(),
     actor_id: "0.0.456789",
@@ -260,25 +260,26 @@ Decided 2026-10-31 ([chain #15](https://github.com/umina-achala/umina-achala-cha
 
 | | Umiña | Achala |
 |---|---|---|
-| For | A single stone (a gold nugget is a stone) | A piece of jewelry made of one or more Umiña stones |
+| For | A single stone (a gold nugget is a stone) | A piece of jewelry: one NFT that carries its stones, one or more, in its own metadata |
 | Name, symbol | Umiña, `UMINA` | Achala, `ACHALA` |
 | Memo | Umiña: Peruvian stones | Achala: Peruvian jewelry made of Umiña stones |
 | Env variable for its ID | `UMINA_TOKEN_ID` | `ACHALA_TOKEN_ID` |
 | Everything else | Shared: non-fungible, infinite supply, treasury, the five keys, **no metadata key**, 5% royalty with the HBAR fallback fee, auto-renew by the treasury | Same |
 
-Both are built by the same `buildTokenTransaction` (`umina-achala-chain/src/token/lib.js`, `TOKEN_CLASSES`), so the two classes cannot drift apart. Each class's name, symbol, memo and `stone_id` prefix are in `config/umina.js` and `config/achala.js`, the royalty in `config/umina-achala.js` ([chain #34](https://github.com/umina-achala/umina-achala-chain/issues/34)). The Achala royalty may later differ (an artisan share); until decided it is the Umiña one, and `adminToken.js fees --token achala` can change it.
+Both are built by the same `buildTokenTransaction` (`umina-achala-chain/src/token/lib.js`, `TOKEN_CLASSES`), so the two classes cannot drift apart. Each class's name, symbol, memo, ID field and prefix (`umina_id` and `UMINA-`, `achala_id` and `ACHALA-`) are in `config/umina.js` and `config/achala.js`, the royalty in `config/umina-achala.js` ([chain #34](https://github.com/umina-achala/umina-achala-chain/issues/34)). The Achala royalty may later differ (an artisan share); until decided it is the Umiña one, and `adminToken.js fees --token achala` can change it.
 
-### Achala Pieces ([chain #16](https://github.com/umina-achala/umina-achala-chain/issues/16), decided 2026-11-05, updated 2026-11-06)
+### Achala Pieces
 
-- **An Achala is one or more Umiña NFTs.** It lists the Umiña stones it is made of, and the Umiña NFTs are associated with it: its `MINT` event names them (`from_stone_ids`), which records them as mounted.
-- **A stone can be gold.** A gold nugget is a stone, so it can be an Umiña. A gold piece is either an Umiña itself or an Achala made of a gold Umiña. The gold or silver of an Achala comes from one of its Umiña stones or from an invoice in its documents.
-- **The buyer gets every NFT.** A sale moves the Achala and each Umiña mounted in it together (N+1 NFTs for N stones); the buyer is associated with both tokens. `sellOwnItem.js --token achala` does it ([chain #26](https://github.com/umina-achala/umina-achala-chain/issues/26), on `main` in the chain repo, fork and upstream). Hedera allows at most 10 NFT transfers in one transaction, so an Achala has at most 9 stones (the schema maximum); the limit is to verify on testnet.
-- **A stone in an Achala moves only with it.** Selling, consigning, burning or wiping a stone mounted in an Achala that still exists is refused; burning the Achala frees it ([chain #24](https://github.com/umina-achala/umina-achala-chain/issues/24)).
-- **Consigning an Achala** (to a merchant, with its stones) is built on the `refactor-v2` branch ([chain #28](https://github.com/umina-achala/umina-achala-chain/issues/28), 2026-11-14): `--token achala` on `consignToMerchant.js`, `sellConsigned.js` and `endConsignment.js`. The seller model ([web #90](https://github.com/umina-achala/umina-achala-web/issues/90)) decided its questions on 2026-11-09: the merchant owns a consigned piece, the split is 70 / 30 with the royalty in UA's 30%, and only the owning merchant may have it taken apart. It is tested in the testnet run ([chain #22](https://github.com/umina-achala/umina-achala-chain/issues/22)).
-- **Taking a piece apart burns the Achala** (`adminToken.js burn` or `wipe`, `--token achala`), recorded as `BURN`. **The Umiña NFTs are kept**: once their Achala is burned, they can be mounted in a new Achala or sold on their own. The Achala's `BURN` unmounts its stones.
-- **The stones get no events of their own** (decided 2026-11-06). Mounting and unmounting are recorded in the Achala's HCS events, its `MINT` and its `BURN`; there is no per-stone `TRANSFORMATION` or `UNMOUNTED` event.
-- **One owner per piece.** Several owners of one piece (each holding a stone NFT of it) is not supported: that suits real estate, not jewelry.
-- **Pieces with many stones:** an NFT for every stone does not scale; accent stones without an NFT each, or one Umiña per lot, are [chain #23](https://github.com/umina-achala/umina-achala-chain/issues/23), not decided yet.
+- **An Achala is one NFT, and it represents its stones as well.** A wallet moves each NFT on its own, so a piece of jewelry made of several NFTs could be split by a plain Send. Instead, the buyer gets one NFT for one piece, and the stones they own are in their wallet, inside the Achala.
+- **Each stone is carried in full in the Achala's metadata** (`properties.uminas`): its photos, documents, properties (origin, concession, REINFO, compliance) and attributes, the same data a stand-alone Umiña has. A stone in an Achala is not an NFT of its own, and the Achala does not refer to Umiña NFTs: the two tokens are independent.
+- **There is no limit on the number of stones.** Small accent stones of one type are one entry, with `count` and `total_carats` (e.g. "Chrysocolla × 12"), not one entry per stone.
+- **What the stones are set in** is `mounting_materials`, free text (gold, silver, macramé), with an optional fineness, weight and invoice.
+- **A stone can be gold.** A gold nugget is a stone, so it can be an Umiña, or one of an Achala's stones. Gold can also be a mounting material.
+- **The maker of a piece is responsible for its stones.** The mint checks each stone's data (stone type, certificates, RUC) as for an Umiña, but not against Umiña NFTs or other pieces.
+- **Selling, consigning and returning an Achala** move one NFT, like an Umiña: `--token achala` on the sale and consignment scripts. The buyer associates the Achala token only. A consigned piece is owned by the merchant, the split is 70 / 30 with the royalty in UA's 30%, and only the owning merchant may have it taken apart.
+- **Taking a piece apart burns the Achala** (`adminToken.js burn` or `wipe`, `--token achala`), recorded as `BURN`. Its stones were never NFTs of their own, so nothing else is burned with it.
+- **The stones get no events of their own.** The Achala's `COMPLIANCE` covers the piece (with a stone count), and its `MINT` does not list the stones: they are in its metadata.
+- **One owner per piece.** Several owners of one piece is not supported: that suits real estate, not jewelry.
 
 The Achala metadata schema and the mint (`mintNFT.js --token achala`) are written, on `main` in `umina-achala-chain` (fork and upstream); see [mint-nft-token.md](mint-nft-token.md#minting-an-achala).
 

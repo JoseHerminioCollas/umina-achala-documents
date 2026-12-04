@@ -6,13 +6,15 @@ This document defines the JSON metadata schema for Umiña NFTs, ensuring complia
 
 ## Current Schema (2026-11-05)
 
-The schema is `schema/hip412-umina-schema.json` in **`umina-achala-chain`**, the source of truth (Achala jewelry has its own, `schema/hip412-achala-schema.json`, described in [mint-nft-token.md](mint-nft-token.md#minting-an-achala)); umina-achala-web keeps a copy, re-copied whenever the chain one changes. In the chain repo, `json/umina-example.json` is a filled-in record and `json/umina-template.json` the template the mint form fills (renamed from `example.json` and `template.json` to pair with the Achala files; umina-achala-web keeps its own `json/example.json`). What changed from the field lists below ([chain #5](https://github.com/umina-achala/umina-achala-chain/issues/5), [#7](https://github.com/umina-achala/umina-achala-chain/issues/7), [#14](https://github.com/umina-achala/umina-achala-chain/issues/14)):
+The schema is `schema/hip412-umina-schema.json` in **`umina-achala-chain`**, the source of truth (Achala jewelry has its own, `schema/hip412-achala-schema.json`, described in [mint-nft-token.md](mint-nft-token.md#minting-an-achala)); umina-achala-web keeps a copy, re-copied whenever the chain one changes. In the chain repo, `json/umina-example_1.json` and `json/umina-example_2.json` show the metadata as pinned (with `name`, `image` and `files`), and `json/umina-template.json` is the template the mint form fills (umina-achala-web keeps its own `json/example.json`). What changed from the field lists below ([chain #5](https://github.com/umina-achala/umina-achala-chain/issues/5), [#7](https://github.com/umina-achala/umina-achala-chain/issues/7), [#14](https://github.com/umina-achala/umina-achala-chain/issues/14)):
 
 | Field | Now |
 |---|---|
 | `image` | The **main photo**, at most 1600 px: a PNG with a reduced palette when it has transparency, else a JPEG; what wallets and marketplaces show ([chain #42](https://github.com/umina-achala/umina-achala-chain/issues/42)) |
 | `files[]` | One entry per **other photo** (same format rules, EXIF and GPS stripped), each with a SHA-256 `checksum`; the main photo is not repeated here. Then the documents (receipts, permits). The web site and mobile app resize the photos themselves |
-| `properties.stone_id` | Required, `UMINA-YYYY-XX-NN` |
+| `properties.umina_id` | Required, `UMINA-YYYY-XX-NN` (the stone's ID; a piece of jewelry has `achala_id`) |
+| `properties` | One stone schema, `schema/stone-schema.json`, used by a stand-alone Umiña and by each stone an Achala carries in `properties.uminas` |
+| `properties.count`, `properties.total_carats` | **Optional, together:** a group of small stones of one type (2 or more), listed once in an Achala |
 | `properties.stone_type` | **New, required:** an id from `schema/stone-types.json` (curated types plus the IMA mineral species); no "other", no fossils |
 | `properties.materials` | **New, optional:** the materials of a multi-material specimen, `{ stone_type, role: host \| inclusion, form, weight_g }`, exactly one host |
 | `properties.specimen_form` | **New, required:** `natural`, `worked` or `crafted` |
@@ -31,7 +33,7 @@ The mint's input file names its photos in `main_image` and `images` and its docu
 
 | Key | Type | Description |
 | :--- | :--- | :--- |
-| `name` | String | Built by the mint from the stone type and `stone_id`, e.g. "Chrysocolla · UMINA-2026-CH-03"; never typed in the post ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)). |
+| `name` | String | Built by the mint from the stone type and `umina_id`, e.g. "Chrysocolla · UMINA-2026-CH-03"; never typed in the post ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)). |
 | `creator` | String | The seller or the artisan, as the merchant chooses; "Umiña Achala" for UA's own items. Set from the mint form ([chain #31](https://github.com/umina-achala/umina-achala-chain/issues/31)). |
 | `description` | String | Narrative of provenance, geology, and compliance. |
 | `image` | URI | Immutable IPFS link to the primary visual asset. |
@@ -48,7 +50,7 @@ The mint's input file names its photos in `main_image` and `images` and its docu
 
 The `properties` object contains compliance‑critical fields:
 
-- **`stone_id`** → Unique identifier (`UMINA-2026-CH-03`).  
+- **`umina_id`** → Unique identifier (`UMINA-2026-CH-03`).  
 - **`hs_code`** → Harmonized System Code (`7103.99.00.00`).  
 - **`jurisdiction`** → Country of origin (`Peru`).  
 - **`legal_uri`** → Project legal reference (`https://umina-achala.pe/`).  

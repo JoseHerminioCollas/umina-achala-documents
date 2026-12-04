@@ -210,7 +210,7 @@ Every event follows the envelope from [chain #10](https://github.com/umina-achal
 |---|---|---|
 | `event` | `"SALE"` | Event type |
 | `schema_version` | `1` | Bumped when a message shape changes |
-| `stone_id` | `"UMINA-2026-CH-03"` | Left out when the script only knows the serial (sales) |
+| `umina_id` or `achala_id` | `"UMINA-2026-CH-03"` | The item's ID, in the field its prefix names (`ACHALA-...` goes in `achala_id`); taken from the serial's `MINT`. Left out when the script only knows the serial (`BURN`) |
 | `token_id` | `"0.0.1234"` | |
 | `serials` | `["7"]` | |
 | `actor_id` | `"0.0.5678"` | The account that submitted the event |
@@ -235,7 +235,7 @@ When an event fails after the on-chain action succeeded (the NFT is minted, or t
 Before pinning anything, a real mint reads the provenance topic from the mirror node ([chain #20](https://github.com/umina-achala/umina-achala-chain/issues/20)):
 
 - If the topic does not exist, the mint is refused, so an NFT is never minted with nowhere to record its `MINT` event. Minting was blocked on purpose until the provenance topic was created (2026-11-10).
-- If the topic already has a `MINT` event for the same `stone_id`, the mint is refused unless `--force` is given.
+- If the topic already has a `MINT` event for the same `umina_id` or `achala_id`, the mint is refused unless `--force` is given.
 
 How a missing topic is detected: the testnet mirror node answers `200` with an empty message list for the messages of a topic that does not exist; only `/api/v1/topics/<id>` answers `404`. So `topicEvents` in `src/mirror.js` looks the topic itself up first, and treats a missing or deleted topic as not found (fixed 2026-11-05, [chain #20](https://github.com/umina-achala/umina-achala-chain/issues/20)).
 
@@ -245,15 +245,15 @@ What each script records in the provenance topic, as of 2026-11-06. Every event 
 
 | Event | Recorded by | When | Event fields | `ref` |
 |---|---|---|---|---|
-| `COMPLIANCE` | `mint/mintNFT.js` | Before the metadata is pinned; its transaction ID becomes `compliance_proof_hcs` in the metadata ([chain #14](https://github.com/umina-achala/umina-achala-chain/issues/14)). `serials` is `[]` | Umiña: `stone_type`, `vendor_ruc`, `mining_concession`, `reinfo_id`, `hs_code`. Achala: `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code`, `from_stone_ids` | |
-| `MINT` | `mint/mintNFT.js` | After the mint | `ipfs_cid`; an Achala adds `from_stone_ids`, which records its stones as mounted ([chain #16](https://github.com/umina-achala/umina-achala-chain/issues/16)) | the mint transaction |
-| `ISSUED_TO_OWNER` | `consignment/consignToMerchant.js` | After the transfer to the merchant and the allowance | `to_id`, `allowance_ref`; an Achala adds its stones (`from_stone_ids`, `umina_serials`, chain #28) | the transfer |
+| `COMPLIANCE` | `mint/mintNFT.js` | Before the metadata is pinned; its transaction ID becomes `compliance_proof_hcs` in the metadata ([chain #14](https://github.com/umina-achala/umina-achala-chain/issues/14)). `serials` is `[]` | Umiña: `stone_type`, `vendor_ruc`, `mining_concession`, `reinfo_id`, `hs_code`. Achala: one event for the piece, `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code`, `stone_count` | |
+| `MINT` | `mint/mintNFT.js` | After the mint | `ipfs_cid` | the mint transaction |
+| `ISSUED_TO_OWNER` | `consignment/consignToMerchant.js` | After the transfer to the merchant and the allowance | `to_id`, `allowance_ref` | the transfer |
 | `SALE` | `consignment/sellConsigned.js`, `sale/sellOwnItem.js`, `record/recordEvent.js sale` | After an on-chain sale, or to record one made elsewhere (checked on the mirror node; a second `SALE` for the same `ref` is refused) | `seller_id`, `buyer_id`, `payment`, `sold_for`, `currency`, optional `payment_ref`; the consigned sale adds the split in tinybars | the transfer that moved the NFT |
 | `DELIVERED` | `record/recordEvent.js delivered` | The buyer has the piece (in person so far) | `buyer_id`, `method`, `delivered_at`, `proof` (`signed` or `none`), `proof_hash` when signed | the `SALE`'s transaction |
-| `TRANSFER` | `consignment/endConsignment.js` | An unsold consigned item goes back to the Treasury | `from_id`, `to_id`, `reason: "consignment_ended"`; an Achala adds its stones | the return transfer |
-| `BURN` | `token/adminToken.js wipe` / `burn` | A serial is wiped from a holder or burned in the Treasury; also the Achala of a piece taken apart: its `BURN` unmounts its stones (their Umiña NFTs are not burned), which can be mounted again | `reason`, `method`, `from_id` for wipe | the wipe or burn |
+| `TRANSFER` | `consignment/endConsignment.js` | An unsold consigned item goes back to the Treasury | `from_id`, `to_id`, `reason: "consignment_ended"` | the return transfer |
+| `BURN` | `token/adminToken.js wipe` / `burn` | A serial is wiped from a holder or burned in the Treasury; also the Achala of a piece taken apart | `reason`, `method`, `from_id` for wipe | the wipe or burn |
 
-Mounting and unmounting are recorded only in the Achala's own events (`MINT` and `BURN`); the stones get no events of their own (decided 2026-11-06).
+An Achala is one NFT, and its events are about that NFT, like an Umiña's. Its stones are in its metadata and get no events of their own; no event lists them.
 
 **Display topic** (`HCS_DISPLAY_TOPIC_ID`): what UA has for sale on its site ([chain #43](https://github.com/umina-achala/umina-achala-chain/issues/43), 2026-11-19). Same envelope and submit key; no `ref`.
 
@@ -262,14 +262,14 @@ Mounting and unmounting are recorded only in the Achala's own events (`MINT` and
 | `LISTED` | `display/displayEvent.js listed` | UA puts an item it holds in the Treasury up for sale, or changes its price | `price` (text, HBAR), `currency` (`HBAR`) |
 | `UNLISTED` | `display/displayEvent.js unlisted` | UA takes the item off the site without a sale | `reason`, optional |
 
-An item is listed when its latest `LISTED` / `UNLISTED` made since the NFT last arrived in the Treasury is a `LISTED`; an item sold and returned is listed again by hand. A stone mounted in an Achala is not listed alone. See [scripts.md, Listing](scripts.md#listing).
+An item is listed when its latest `LISTED` / `UNLISTED` made since the NFT last arrived in the Treasury is a `LISTED`; an item sold and returned is listed again by hand. An Achala is listed as one item at one price. See [scripts.md, Listing](scripts.md#listing).
 
 **Still to settle before mainnet**, since HCS messages cannot be changed once written (on testnet, a change after the run, [chain #22](https://github.com/umina-achala/umina-achala-chain/issues/22), only means creating a fresh topic):
 
-- `stone_id` in every event: today only `COMPLIANCE` and `MINT` always carry it; `SALE`, `ISSUED_TO_OWNER`, `TRANSFER` and `BURN` name the item by `token_id` and serial only ([chain #25](https://github.com/umina-achala/umina-achala-chain/issues/25)).
+- The item's ID in every event: `BURN` still names the item by `token_id` and serial only ([chain #25](https://github.com/umina-achala/umina-achala-chain/issues/25)).
 - Small fixes: a `COMPLIANCE` left with no `MINT` by a failed mint, `occurred_at` as the consensus time everywhere, the consignment event names ([chain #27](https://github.com/umina-achala/umina-achala-chain/issues/27)).
 
-The last Phase 2A code is written, on `main` in the chain repo (2026-11-06; upstream since 2026-11-09): an Achala's sale moves it and its stones in one transfer and records one `SALE` with `from_stone_ids`, `umina_token_id` and `umina_serials` (`sellOwnItem.js --token achala`; `recordEvent.js --token achala` for `SALE` and `DELIVERED` made elsewhere, [chain #26](https://github.com/umina-achala/umina-achala-chain/issues/26)); and a stone mounted in an Achala that still exists is refused by the sale, consignment, burn and wipe scripts, which read the topic first ([chain #24](https://github.com/umina-achala/umina-achala-chain/issues/24)).
+An Achala's sale moves one NFT and records one `SALE` naming it by `achala_id` (`sellOwnItem.js --token achala`; `recordEvent.js --token achala` for a `SALE` or `DELIVERED` made elsewhere).
 
 Planned, not recorded by any script yet: `TRANSFORMATION` (cutting or polishing), `EXPORT`, the display-topic events `DISPLAYED` and `HIDDEN` (in Phase 2B, listed means shown) and the rest of the catalog in [chain #10](https://github.com/umina-achala/umina-achala-chain/issues/10).
 

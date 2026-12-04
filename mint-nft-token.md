@@ -55,7 +55,7 @@ Hedera docs: [Mint a token](https://docs.hedera.com/native/tokens/mint), [NFT ID
 
 `NETWORK=testnet node src/mint/mintNFT.js <metadata-file | --form post-file> [--token umina|achala] [--out dir] [--force] [--dry-run | --images-only]`
 
-One script mints both token classes, as `createToken.js` creates both: an Umiña (a stone) by default, an Achala (jewelry) with `--token achala`. Metadata of the other class is refused by its `stone_id`, with a hint to give `--token`.
+One script mints both token classes, as `createToken.js` creates both: an Umiña (a stone) by default, an Achala (jewelry) with `--token achala`. Metadata of the other class is refused by its ID (`umina_id` or `achala_id`), with a hint to give `--token`.
 
 ### Steps
 
@@ -63,13 +63,13 @@ One script mints both token classes, as `createToken.js` creates both: an Umiña
    - the environment (Pinata key with file and JSON pinning, token, topic, supply key; not needed with `--images-only`)
    - the photos (below)
    - the metadata against the schema and the [rules](#metadata-rules)
-2. **Read the provenance topic** from the mirror node. Refuse if it does not exist, or if the `stone_id` already has a `MINT` event (unless `--force`) ([chain #20](https://github.com/umina-achala/umina-achala-chain/issues/20)).
+2. **Read the provenance topic** from the mirror node. Refuse if it does not exist, or if the item's `umina_id` or `achala_id` already has a `MINT` event (unless `--force`) ([chain #20](https://github.com/umina-achala/umina-achala-chain/issues/20)).
 3. **Record `COMPLIANCE`** (stone type, RUC, concession, REINFO, HS code). Its transaction ID becomes `compliance_proof_hcs` in the metadata, which can only point to a message that already exists ([chain #14](https://github.com/umina-achala/umina-achala-chain/issues/14)). If this fails, nothing is pinned.
-4. **Make the image versions** in `generated/<stone_id>/` and **pin** them and the documents, then the metadata ([chain #7](https://github.com/umina-achala/umina-achala-chain/issues/7)).
+4. **Make the image versions** in `generated/<umina_id>/` or `generated/<achala_id>/` and **pin** them and the documents, then the metadata ([chain #7](https://github.com/umina-achala/umina-achala-chain/issues/7)).
 5. **Mint** under `UMINA_TOKEN_ID` (an Achala: `ACHALA_TOKEN_ID`), signed by the supply key; the NFT's on-chain metadata is the metadata's `ipfs://` URI.
 6. **Record `MINT`** with the mint transaction as `ref` ([chain #3](https://github.com/umina-achala/umina-achala-chain/issues/3), [#17](https://github.com/umina-achala/umina-achala-chain/issues/17)).
 
-An Achala adds a stone check after step 2, and its `MINT` lists its stones; see [Minting an Achala](#minting-an-achala).
+An Achala follows the same steps, with its stones' photos and documents pinned with it; see [Minting an Achala](#minting-an-achala).
 
 If something fails after pinning, the pinned CIDs are listed so they can be unpinned; if `MINT` fails after the mint, the serials and URI are printed so it can be recorded by hand. `--dry-run` runs every check and lists the files it would make, writing nothing; `--images-only` also writes the images and prints the metadata it would pin, without pinning, minting or credentials.
 
@@ -94,7 +94,7 @@ Receipts and permits go in `documents` (PDF or GLB) and are pinned as they are, 
 Checked by `src/mint/metadataValidator.js` against `schema/hip412-umina-schema.json`, which lives in `umina-achala-chain` (umina-achala-web keeps a copy; see [metadata.md](metadata.md#current-schema-2026-11-05)):
 
 - **Documented stones only** ([chain #14](https://github.com/umina-achala/umina-achala-chain/issues/14)): every provenance field is required. "Documented" means complete origin documents; "certified" is kept for a third-party certificate (`certifications`, below; [chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
-- **The name is built by the mint** ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)): the stone type and the `stone_id`, e.g. "Opal · UMINA-2026-OP-01"; for an Achala the piece, its stones and its metals, e.g. "Pendant, chrysocolla in silver · ACHALA-2026-PE-01" (a stone that is the piece's metal, like a gold nugget, is named as the metal). No "#" number: wallets show the serial, and the `stone_id` is the number on the QR label and the stone page. A post or metadata file that types its own `name` is refused, so the built name is the only one. NFTs minted before keep their typed names (metadata is immutable).
+- **The name is built by the mint** ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)): the stone type and the `umina_id`, e.g. "Opal · UMINA-2026-OP-01"; for an Achala the piece, its stones and its mounting, e.g. "Pendant, chrysocolla in silver · ACHALA-2026-PE-01"; a stone in an Achala by its type, e.g. "Opal", or "Chrysocolla × 12" for a group. No "#" number: wallets show the serial, and the item's ID is the number on the QR label and the stone page. A post or metadata file that types its own `name` is refused, so the built name is the only one. NFTs minted before keep their typed names (metadata is immutable).
 - **`stone_type`** must be an id from `schema/stone-types.json`: 40 curated types plus the 6,222 IMA-approved mineral species (imported from RRUFF by `src/mint/importIma.js`). There is no "other": a new type is added to the list first. Deprecated types are refused, and so are **fossils** (Ley 31204).
 - **`materials`** (optional) lists a multi-material specimen, such as quartz with gold: exactly one host, which is the `stone_type`.
 - **IDs** ([chain #5](https://github.com/umina-achala/umina-achala-chain/issues/5)):
@@ -109,40 +109,39 @@ Checked by `src/mint/metadataValidator.js` against `schema/hip412-umina-schema.j
 
 ### Minting an Achala
 
-[chain #16](https://github.com/umina-achala/umina-achala-chain/issues/16). An Achala is a piece of jewelry made of one or more Umiña NFTs (see [Achala Pieces](create-nft-token.md#achala-pieces-chain-16-decided-2026-11-05-updated-2026-11-06)).
+An Achala is a piece of jewelry and one NFT, which carries its stones in full in its own metadata (see [Achala Pieces](create-nft-token.md#achala-pieces)).
 
 ```bash
 NETWORK=testnet node src/mint/mintNFT.js --form testnet/achala_a.json --token achala --dry-run
 ```
 
-**Schema:** `schema/hip412-achala-schema.json` (template `json/achala-template.json`, example `json/achala-example.json`).
+**Schema:** `schema/hip412-achala-schema.json`, whose stones use `schema/stone-schema.json` like an Umiña (template `json/achala-template.json`; pinned examples `json/achala-example_1.json`, a ring in 18k gold, and `json/achala-example_2.json`, a macramé bracelet).
 
 | Field | Rule |
 |---|---|
-| `stone_id` | `ACHALA-YYYY-XX-NN`, e.g. `ACHALA-2026-RI-01` (the item ID; called `stone_id` like the Umiña one, since the HCS events key every item by it) |
+| `achala_id` | `ACHALA-YYYY-XX-NN`, e.g. `ACHALA-2026-RI-01` (the piece's ID; the HCS events name it by `achala_id`) |
 | `piece_type` | `ring`, `pendant`, `necklace`, `earrings`, `bracelet` or `brooch` |
-| `umina_token_id` | The Umiña token every stone is in, named once for the piece. The mint fills it from `UMINA_TOKEN_ID`, also in the file generated from a form post, and refuses any other value |
-| `stones` | 1 to 9 Umiña NFTs (an Achala is sold with its stones in one transfer, at most 10 NFTs), each `{ stone_id, serial }` (a stone has no `token_id` of its own), each listed once |
-| `metals` | Optional. Each `{ stone_type, fineness, weight_g, source }`: `stone_type` must be a metal from the list; `source: "umina"` names one of the piece's stones in `stone_id` (e.g. a UA gold nugget), `source: "invoice"` needs the invoice in `documents` |
+| `uminas` | One or more stones, no maximum. In the post, each is a stone post like an Umiña's: `properties` (from `umina_id` on), `attributes`, `main_image`, `images`, `documents`. Each `umina_id` once per piece. A group of small stones of one type is one entry with `count` (2 or more) and `total_carats` |
+| `mounting_materials` | Optional. What the stones are set in, each `{ type, fineness, weight_g, document }`: `type` is free text (`gold`, `silver`, `macramé`), the rest optional; `document` is an invoice that must be one of the Achala's `documents` |
 | `technique`, `artisan_rna` | Required (how it was made; the artisan's Registro Nacional del Artesano) |
 | `hs_code`, `jurisdiction`, `legal_uri` | Required; jewelry of precious metal 7113.19 (silver 7113.11), of stones 7116.20, to confirm ([documents #1](https://github.com/umina-achala/umina-achala-documents/issues/1)) |
 | `vendor_name`, `vendor_ruc` | Required; the RUC's check digit verified as for an Umiña |
 
-The mining fields (concession, REINFO) are on the Umiña stones, not on the Achala.
+The mining fields (concession, REINFO) are on each stone in `uminas`, not on the Achala itself.
 
-**Extra steps for an Achala:**
+**What differs for an Achala:**
 
-- **Environment:** also `ACHALA_TOKEN_ID`, plus `UMINA_TOKEN_ID` and `TREASURY_ID` to check the stones. A `umina_token_id` other than `UMINA_TOKEN_ID` is refused before the mirror node is read, also on `--dry-run`.
-- **Stone check, before anything is posted** (`--force` does not skip it): each stone is in the Umiña token, has a `MINT` event with that `stone_id` and serial, exists and is not burned (mirror node), is **held by the treasury**, and is not mounted in another Achala that still exists (listed in the `from_stone_ids` of an Achala `MINT` whose serial has no `BURN`).
-- **`COMPLIANCE`:** `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code`, `from_stone_ids`.
-- **`MINT`:** adds `from_stone_ids`, which records the stones as mounted. The stones get no events of their own: the Achala's `MINT` mounts them and its `BURN` (the piece taken apart) unmounts them. If the `MINT` event fails, the script says the stones are not recorded as mounted.
-- **Attributes written from the data:** `Piece Type`, `Metal` (e.g. `Gold 18k`), `Stones` (each stone's type name, from its `COMPLIANCE` event), `Artisan`. Hand-written ones with these names are replaced.
+- **Environment:** `ACHALA_TOKEN_ID` in place of `UMINA_TOKEN_ID`.
+- **Each stone gets the Umiña checks:** schema, stone type against the list, certificates (a type certificate must name the stone type, and its document must be among that stone's own `documents`), RUC and REINFO check digits.
+- **The stones are not checked against the ledger.** The mint does not look for Umiña NFTs or other Achalas: the maker of a piece is responsible for its stones. It checks only the post itself and that the `achala_id` is not minted yet.
+- **Pinning:** each stone's photos and documents are pinned into `generated/<achala_id>/<umina_id>/`, and each stone gets its own `name`, `image`, `type`, `files` and certificate links in the Achala's metadata. A mounting material's `document` becomes its invoice's `ipfs://` URI.
+- **`COMPLIANCE`:** one event for the piece: `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code` and `stone_count`. The stones get no events of their own; their data is in the metadata, which a 1 KB HCS message could not hold.
+- **`MINT`:** names the piece by `achala_id`, with no list of stones.
+- **Attributes written from the data:** `Piece Type`, `Mounting` (each material with its fineness, e.g. `Gold 18k`), `Stones` (each stone's name, e.g. `Opal, Chrysocolla × 12`), `Artisan`; each stone gets an Umiña's attributes, and a group also `Count` and `Total Weight`. Hand-written ones with these names are replaced.
 
-The largest `MINT` (9 stones) fits in one 1 KB HCS message; a test checks it.
+**Checking a file without minting:** `node src/mint/validateMetadata.js <file>` picks the Umiña or Achala schema from the item's ID. Pinned metadata (with `image` and `files`, like the `json/` examples) must carry the names the mint builds; input metadata (`main_image`, `images`, `documents`) has no names.
 
-**Checking a file without minting:** `node src/mint/validateMetadata.js <file>` picks the Umiña or Achala schema from the `stone_id`. It counts `documents` as files, so a metal whose `source` is `invoice` passes when the invoice is attached, as in the mint.
-
-**Pieces with many stones** (pavé, beads) would need an NFT for every stone. Simplifying this, with accent stones listed in the metadata without an NFT each, or one Umiña per lot of small stones, is [chain #23](https://github.com/umina-achala/umina-achala-chain/issues/23), not decided yet.
+**Pieces with many stones** (pavé, beads): small accent stones of one type are one `uminas` entry with `count` and `total_carats`, so a piece needs no entry per stone.
 
 ## Individual Stone Lifecycle
 ### 🛠️ Umiña Achala Minting Workflow (Summary)
@@ -152,12 +151,12 @@ The largest `MINT` (9 stones) fits in one 1 KB HCS message; a test checks it.
 - Validate concession, miner, and vendor IDs using official registries.  
 - Confirm HS Code classification and retrieve export certificate if applicable.
 - Gather all validated fields into a structured payload.
-- Generate and set `stone_id` automatically in the script by concatenating stone_type and the current date (e.g., opal-2026-06-12T17:36:12.123Z).
+- Generate and set `umina_id` automatically in the script by concatenating stone_type and the current date (e.g., opal-2026-06-12T17:36:12.123Z).
 - Generate and set `timestamp` and set property
 
 #### Step 2: HCS (Hedera Consensus Service ) Birth Certificate
 - Submit a minting message to the Master Hedera Consensus Service (HCS) Topic.  
-- Use metadata `stone_id` in message
+- Use metadata `umina_id` in message
 - This notarizes the NFT creation with a consensus timestamp, serving as its “birth certificate.”
 - Retain the HCS transaction ID to be used in metadata the `compliance_proof_hcs`.
 
@@ -319,7 +318,7 @@ Umiña NFTs are designed to be portable across decentralized applications (dApps
 - **dApp Query:** The application queries the HIP‑412 metadata pinned to IPFS.  
 - **HS Code Retrieval:** The embedded `hs_code` field is used to auto‑populate customs/export forms.  
 - **Compliance Anchors:** Fields like `reinfo_id`, `vendor_ruc`, and `vuce_cod` are parsed to confirm regulatory status before enabling trade or export actions.  
-- **QR Code Generation:** A QR code is dynamically generated from the NFT’s `stone_id` and `compliance_proof_hcs`. This allows customs officers, buyers, or artisans to scan and instantly retrieve provenance and compliance proofs.
+- **QR Code Generation:** A QR code is dynamically generated from the NFT’s `umina_id` and `compliance_proof_hcs`. This allows customs officers, buyers, or artisans to scan and instantly retrieve provenance and compliance proofs.
 
 ### 🖼️ Wallet Display
 - **Visual Assets:** Wallets (e.g., HashPack, MetaMask with Hedera integration) render the `image` URI and extended `files` (3D scans, PDFs).  
@@ -348,7 +347,7 @@ Umiña NFTs are designed to be portable across decentralized applications (dApps
 - **Caching:** Mobile apps should cache IPFS assets locally for offline provenance replay.  
 - **Cross‑Platform:** Ensure consistent display across web dApps, desktop wallets, and mobile apps.  
 - **Security:** Metadata updates must be anchored in HCS to prevent tampering; apps should reject unanchored updates.  
-- **QR Integration:** QR codes should encode both `stone_id` and `compliance_proof_hcs` for redundancy, ensuring verification even if one field is missing.
+- **QR Integration:** QR codes should encode both `umina_id` and `compliance_proof_hcs` for redundancy, ensuring verification even if one field is missing.
 
 This integration ensures that **buyers, customs officers, and artisans** can view provenance and compliance data directly inside their wallets or mobile apps, with QR codes providing a fast, offline‑friendly verification method.
 

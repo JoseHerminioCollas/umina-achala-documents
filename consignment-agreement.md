@@ -16,13 +16,13 @@
 
 ### 1. Purpose
 
-The Merchant asks UA to mint NFTs on the Hedera network for the items listed in Annex A, and to offer those items for sale on UA's website. Each item is a stone (an "Umiña") or a piece of jewelry (an "Achala") together with the Umiña stones mounted in it.
+The Merchant asks UA to mint NFTs on the Hedera network for the items listed in Annex A, and to offer those items for sale on UA's website. Each item is a stone (an "Umiña") or a piece of jewelry (an "Achala"), one NFT that records the stones in it.
 
 ### 2. Ownership
 
 2.1 The Merchant owns each item 100%, before and after minting, until it is sold. This agreement does not transfer ownership of any item to UA.
 
-2.2 After minting, UA transfers each item's NFTs to the Merchant's Hedera account. For an Achala, these are the Achala NFT and the NFT of every stone mounted in it.
+2.2 After minting, UA transfers each item's NFT to the Merchant's Hedera account. An item is one NFT: for an Achala, the piece of jewelry, which records its stones in its own metadata.
 
 2.3 The Merchant keeps the physical item. UA does not hold it, unless the parties agree otherwise in writing.
 
@@ -30,7 +30,7 @@ The Merchant asks UA to mint NFTs on the Hedera network for the items listed in 
 
 3.1 Before minting, the Merchant gives UA the documents listed in Annex C for each item. UA mints only items that pass its checks; UA may refuse an item without giving a reason. **(open: the list of checks, #90 M1)**
 
-3.2 The Merchant's Hedera account must be associated with the Umiña token and, for jewelry, the Achala token, before UA can send the NFTs.
+3.2 The Merchant's Hedera account must be associated with the Umiña token for stones and the Achala token for jewelry, before UA can send the NFTs.
 
 3.3 NFT metadata is permanent once minted and cannot be corrected. It includes the Merchant's name and RUC. The Merchant chooses whether the NFT's creator is the Merchant or the artisan (`[Merchant / artisan name]`), and checks the item data in Annex A before minting.
 
@@ -76,9 +76,9 @@ Amounts are computed in the coin's smallest unit; any rounding remainder goes to
 
 ### 7. Jewelry (Achala)
 
-7.1 An Achala and the stones mounted in it are sold and transferred together. The Merchant does not transfer the NFT of a mounted stone on its own.
+7.1 An Achala is one NFT. Its stones are recorded in that NFT and have no NFTs of their own, so the piece is always sold and transferred whole.
 
-7.2 Only the Merchant may take apart a piece they own. Before doing so, the Merchant withdraws it from sale on UA's website and asks UA to burn the Achala NFT; the stones' NFTs are kept and can be sold on their own.
+7.2 Only the Merchant may take apart a piece they own. Before doing so, the Merchant withdraws it from sale on UA's website and asks UA to burn the Achala NFT. Its stones have no NFTs of their own; a stone offered for sale again on its own needs a new NFT.
 
 7.3 The Merchant pays the artisan who made the piece for the labor, separately from this agreement. The artisan receives no share of any sale, and UA has no obligation to the artisan.
 
@@ -131,12 +131,12 @@ This agreement is governed by the laws of Peru. The parties first try to settle 
 
 ## Annex A: Items
 
-| # | Type | Stone ID | Description | Price | Token and serial (after minting) |
+| # | Type | Item ID | Description | Price | Token and serial (after minting) |
 |---|---|---|---|---|---|
 | 1 | Umiña | `[UMINA-...]` | `[e.g. quartz, 42 g]` | `[price]` | `[0.0.xxxx / n]` |
-| 2 | Achala | `[ACHALA-...]` | `[e.g. silver ring with stones 3 and 4]` | `[price]` | `[0.0.xxxx / n]` |
+| 2 | Achala | `[ACHALA-...]` | `[e.g. silver ring with an opal and 12 small chrysocolla]` | `[price]` | `[0.0.xxxx / n]` |
 
-For an Achala, list the mounted stones too; they are sold with it.
+For an Achala, describe each of its stones; they are recorded in its NFT and sold with it.
 
 ## Annex B: Delivery
 

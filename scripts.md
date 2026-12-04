@@ -35,7 +35,7 @@ How to run the scripts in `umina-achala-chain`, what each command-line option do
 
 **Serials and prices.** A serial is the NFT's serial number within its token (a positive whole number). A price is in HBAR, with at most 8 decimals.
 
-**`--token umina|achala`.** Chooses the token class: `umina` (a stone, `UMINA_TOKEN_ID`, the default) or `achala` (a piece of jewelry, `ACHALA_TOKEN_ID`). An Achala always moves with every stone mounted in it.
+**`--token umina|achala`.** Chooses the token class: `umina` (a stone, `UMINA_TOKEN_ID`, the default) or `achala` (a piece of jewelry, `ACHALA_TOKEN_ID`). An Achala is one NFT that carries its stones in its metadata, so it moves alone, like an Umiña.
 
 ## Run Order on Testnet
 
@@ -43,7 +43,7 @@ The full checklist is [chain #22](https://github.com/umina-achala/umina-achala-c
 
 1. `createToken.js`, then `createToken.js --token achala`; save the token IDs.
 2. `createTopic.js provenance`; save `HCS_TOPIC_ID`.
-3. `mintNFT.js` for stones, then for an Achala made of them.
+3. `mintNFT.js` for stones, and with `--token achala` for jewelry (an Achala carries its stones, so none is minted for it first).
 4. `associateToken.js buyer` (and `merchant`), then the sales and consignment scripts.
 5. `adminToken.js` for pause and burn.
 
@@ -53,13 +53,13 @@ A full testnet run, in order, run from the root of `umina-achala-chain`. Run eac
 
 The examples use these items. Serials count from 1 in each new token, so on a fresh token they are:
 
-| Item | `stone_id` | Token, serial | Used for |
+| Item | `umina_id` / `achala_id` | Token, serial | Used for |
 |---|---|---|---|
-| Stone A | `UMINA-2026-CH-99` | Umiña #1 | Mounted in the Achala |
+| Stone A | `UMINA-2026-CH-99` | Umiña #1 | Minted from the sample post |
 | Stone B | `UMINA-2026-CH-98` | Umiña #2 | Sold loose from the Treasury |
 | Stone C | `UMINA-2026-CH-97` | Umiña #3 | Consigned and sold |
 | Stone D | `UMINA-2026-CH-96` | Umiña #4 | Consigned, then returned |
-| Pendant | `ACHALA-2026-PE-99` | Achala #1 | Sold with Stone A |
+| Pendant | `ACHALA-2026-PE-99` | Achala #1 | Sold from the Treasury; its chrysocolla is in its metadata |
 
 `<...>` marks a value to replace: an ID that a previous step printed.
 
@@ -232,9 +232,9 @@ NETWORK=testnet node src/mint/mintNFT.js --form testnet/chrysocolla_a.json
 ✅ Metadata pinned to IPFS: ipfs://<metadata-cid>
 ✅ Minted Umiña NFT serials: 1 (0.0.<operator>@<time>)
 ```
-followed by a table with `stone_id`, `event: MINT`, `ipfs_cid` and `hcs_tx_id`.
+followed by a table with `umina_id`, `event: MINT`, `ipfs_cid` and `hcs_tx_id`.
 
-**Stones B, C and D.** Copy the sample post into `generated/` with a new `stone_id`. `generated/` is git-ignored. The post names its files relative to `testnet/`, so the copy points them at `../testnet/`:
+**Stones B, C and D.** Copy the sample post into `generated/` with a new `umina_id`. `generated/` is git-ignored. The post names its files relative to `testnet/`, so the copy points them at `../testnet/`:
 ```bash
 for n in 98 97 96; do
   sed -e "s/UMINA-2026-CH-99/UMINA-2026-CH-$n/" -e 's#"file": "#"file": "../testnet/#' testnet/chrysocolla_a.json > generated/post-CH-$n.json
@@ -256,16 +256,16 @@ NETWORK=testnet node src/mint/mintNFT.js --form generated/post-CH-97.json     # 
 ```bash
 NETWORK=testnet node src/mint/mintNFT.js --form generated/post-CH-96.json     # serial 4
 ```
-Only `stone_id` changes; the name still says "#99". Minting a `stone_id` again is refused:
+Only `umina_id` changes. Minting a `umina_id` again is refused:
 ```
 ❌ UMINA-2026-CH-99 is already minted (MINT event #2, serials 1). Use --force to mint it again.
 ```
 
 ### 4. Mint the Achala
 
-The sample Achala post names its stone as serial `3`. Point it at Stone A, serial 1:
+An Achala is one NFT that carries its stones in full: the post's `uminas` holds each stone's properties, attributes, photos and documents, and `mounting_materials` what they are set in. Nothing is minted for the stones first. Copy the sample post, pointing its files at `../testnet/`:
 ```bash
-sed -e 's/"serial": 3/"serial": 1/' -e 's#"file": "#"file": "../testnet/#' testnet/achala_a.json > generated/post-PE-99.json
+sed -e 's#"file": "#"file": "../testnet/#' testnet/achala_a.json > generated/post-PE-99.json
 ```
 
 ```bash
@@ -275,24 +275,27 @@ NETWORK=testnet node src/mint/mintNFT.js --form generated/post-PE-99.json --toke
 ```bash
 NETWORK=testnet node src/mint/mintNFT.js --form generated/post-PE-99.json --token achala
 ```
-Before posting anything, a real run checks the stone on the ledger:
 ```
-✅ Stones checked: UMINA-2026-CH-99
 ✅ COMPLIANCE recorded for ACHALA-2026-PE-99: ...
+✅ Pinned ...
 ...
 ✅ Minted Achala NFT serials: 1 (...)
 ```
-Stone A is now mounted. Without `--token achala` the post is refused, with a hint to add it.
+Each stone's photos and documents are pinned with the piece, and each stone gets the same checks as an Umiña (stone type, certificates, RUC). The mint does not check the stones against Umiña NFTs: the maker of a piece is responsible for its stones. So Stone A (Umiña #1) stays a loose stone that can be sold on its own. Without `--token achala` the post is refused, with a hint to add it.
 
 ### 5. Associate the tokens with the buyer
 
-The buyer receives an Achala together with its stones, so the buyer associates both tokens: `--token achala` does both in one run. `consignToMerchant.js` associates the merchant by itself, so the merchant line is optional. A token that is already associated is reported and skipped.
+The buyer associates the Umiña token for loose stones and the Achala token for jewelry, one run each. `consignToMerchant.js` associates the merchant by itself, so the merchant line is optional. A token that is already associated is reported and skipped.
 ```bash
 NETWORK=testnet node src/token/associateToken.js buyer --token achala --dry-run
 ```
 
 ```bash
-NETWORK=testnet node src/token/associateToken.js buyer --token achala   # Umiña and Achala
+NETWORK=testnet node src/token/associateToken.js buyer
+```
+
+```bash
+NETWORK=testnet node src/token/associateToken.js buyer --token achala
 ```
 
 ```bash
@@ -313,15 +316,7 @@ NETWORK=testnet node src/sale/sellOwnItem.js 2 25
 ✅ Sold 0.0.<umina>/2 to 0.0.<buyer>: SUCCESS (0.0.<operator>@<time>)
 ```
 
-**Stone A on its own is refused**, also on `--dry-run`, because it is mounted:
-```bash
-NETWORK=testnet node src/sale/sellOwnItem.js 1 25 --dry-run
-```
-```
-❌ ... UMINA-2026-CH-99 (0.0.<umina>/1) is mounted in Achala ACHALA-2026-PE-99 ...: it moves only with its Achala, and is freed when the Achala is burned
-```
-
-**The pendant with its stone, for 120 HBAR:**
+**The pendant, for 120 HBAR:**
 ```bash
 NETWORK=testnet node src/sale/sellOwnItem.js 1 120 --token achala --dry-run
 ```
@@ -329,7 +324,7 @@ NETWORK=testnet node src/sale/sellOwnItem.js 1 120 --token achala --dry-run
 ```bash
 NETWORK=testnet node src/sale/sellOwnItem.js 1 120 --token achala
 ```
-This moves Achala #1 and Umiña #1 to the buyer in one transfer. The `SALE` event lists `from_stone_ids` and `umina_serials`.
+This moves Achala #1, one NFT, to the buyer; its stone is in its metadata. The `SALE` event names the piece by `achala_id`.
 
 ### 7. Consignment
 
@@ -364,7 +359,7 @@ NETWORK=testnet node src/consignment/endConsignment.js 4                  # back
 ```
 `endConsignment.js 4 --keep` would instead only revoke UA's allowance and leave the NFT with the merchant.
 
-**A second Achala: consign it with its stones, then sell it** ([chain #28](https://github.com/umina-achala/umina-achala-chain/issues/28)). Its stones must be minted, in the Achala's `MINT` and held by the Treasury; the merchant and the buyer associate both tokens:
+**A second Achala: consign it, then sell it** ([chain #28](https://github.com/umina-achala/umina-achala-chain/issues/28)). It is one NFT, consigned like a stone; the merchant and the buyer associate the Achala token:
 ```bash
 NETWORK=testnet node src/token/associateToken.js buyer --token achala
 ```
@@ -374,7 +369,7 @@ NETWORK=testnet node src/consignment/consignToMerchant.js 2 --token achala --dry
 ```
 
 ```bash
-NETWORK=testnet node src/consignment/consignToMerchant.js 2 --token achala   # the Achala and its stones, one transfer
+NETWORK=testnet node src/consignment/consignToMerchant.js 2 --token achala
 ```
 
 ```bash
@@ -382,9 +377,9 @@ NETWORK=testnet node src/consignment/sellConsigned.js 2 80 --token achala --dry-
 ```
 
 ```bash
-NETWORK=testnet node src/consignment/sellConsigned.js 2 80 --token achala    # one payment, all N+1 NFTs to the buyer
+NETWORK=testnet node src/consignment/sellConsigned.js 2 80 --token achala    # one payment, one NFT to the buyer
 ```
-`endConsignment.js 2 --token achala` would instead return the piece and its stones to the Treasury. Selling, consigning or ending one of its stones alone is refused.
+`endConsignment.js 2 --token achala` would instead return the piece to the Treasury.
 
 ### 8. Record a sale or a delivery after the fact
 
@@ -572,15 +567,13 @@ NETWORK=testnet node src/token/adminToken.js <command> [serial] [options] [--tok
 | `--account <id>` | `wipe` only: the account that holds the serial. |
 | `--reason <text>` | `wipe` and `burn`: why, at most 200 characters. It is recorded in the `BURN` event, which is public and permanent: no personal data. |
 | `--fallback-hbar <hbar>`, `--royalty <percent>` | `fees` only. |
-| `--token umina\|achala` | The token class (default `umina`). Burning an Achala frees its stones. |
-
-A stone mounted in an Achala is refused by `wipe` and `burn`: burn the Achala instead (`--token achala`).
+| `--token umina\|achala` | The token class (default `umina`). An Achala is one NFT: burning it burns the piece with the stones recorded in it. |
 
 Hedera: [Update token custom fees](https://docs.hedera.com/native/tokens/update-fee-schedule), [Pause a token](https://docs.hedera.com/native/tokens/pause), [Unpause a token](https://docs.hedera.com/native/tokens/unpause), [Wipe a token](https://docs.hedera.com/native/tokens/wipe), [Burn a token](https://docs.hedera.com/native/tokens/burn).
 
 ### `associateToken.js`
 
-Associates the Umiña token, or with `--token achala` both the Umiña and the Achala tokens, with the merchant or buyer test account, so it can receive NFTs: needed before any sale, consignment or transfer to that account, unless it has free automatic association slots. A token already associated is skipped. On testnet only; in production the account does this in its own wallet.
+Associates the Umiña token, or with `--token achala` the Achala token, with the merchant or buyer test account, so it can receive NFTs: needed before any sale, consignment or transfer to that account, unless it has free automatic association slots. A token already associated is skipped. On testnet only; in production the account does this in its own wallet.
 
 ```
 NETWORK=testnet node src/token/associateToken.js <merchant|buyer> [--token umina|achala] [--dry-run]
@@ -589,13 +582,13 @@ NETWORK=testnet node src/token/associateToken.js <merchant|buyer> [--token umina
 | Argument / option | Meaning |
 |---|---|
 | `<merchant\|buyer>` | The account: `MERCHANT_ID`/`MERCHANT_KEY` or `BUYER_ID`/`BUYER_KEY`. Its key signs; UA pays. |
-| `--token umina\|achala` | `umina` (default) associates the Umiña token; `achala` associates both, since an Achala moves with its stones. |
+| `--token umina\|achala` | `umina` (default) associates the Umiña token; `achala` associates the Achala token. An account that takes both stones and jewelry runs it once for each. |
 
 Hedera: [Associate tokens to an account](https://docs.hedera.com/native/tokens/associate).
 
 ### `unpinBurned.js`
 
-Unpins from Pinata the IPFS files of burned NFTs that no existing NFT uses: the metadata file, the photos and the documents. A burned NFT's metadata stays on the mirror node, so its files can still be found after the burn. Run it after `adminToken.js burn` or `wipe`, and after any new mint that replaces the burned NFT, so files shared with the new mint are seen as in use.
+Unpins from Pinata the IPFS files of burned NFTs that no existing NFT uses: the metadata file, the photos and the documents, and for an Achala each of its stones' photos and documents. A burned NFT's metadata stays on the mirror node, so its files can still be found after the burn. Run it after `adminToken.js burn` or `wipe`, and after any new mint that replaces the burned NFT, so files shared with the new mint are seen as in use.
 
 ```
 NETWORK=testnet node src/pinata/unpinBurned.js [--dry-run]
@@ -670,7 +663,7 @@ Hedera: [Create a topic](https://docs.hedera.com/native/consensus/create-topic),
 
 ### `mintNFT.js`
 
-Validates the metadata, makes the image versions, records `COMPLIANCE`, pins the images and the metadata to IPFS, mints, then records `MINT`. The code: `mintNFT.js` keeps that order; `prepare.js` does the checks (no network), `publish.js` pins and mints, and `umina.js` / `achala.js` hold what differs by class (`mintSteps`: attributes, `COMPLIANCE` fields, an Achala's stone checks, the `MINT` fields; [chain #34](https://github.com/umina-achala/umina-achala-chain/issues/34)).
+Validates the metadata, makes the image versions, records `COMPLIANCE`, pins the images and the metadata to IPFS, mints, then records `MINT`. The code: `mintNFT.js` keeps that order; `prepare.js` does the checks (no network), `publish.js` pins and mints, and `umina.js` / `achala.js` hold what differs by class (`mintSteps`: attributes, `COMPLIANCE` fields, the `MINT` fields; [chain #34](https://github.com/umina-achala/umina-achala-chain/issues/34)).
 
 ```
 NETWORK=testnet node src/mint/mintNFT.js <metadata-file | --form post-file> [--token umina|achala] [--out dir] [--force] [--dry-run | --images-only]
@@ -680,13 +673,13 @@ NETWORK=testnet node src/mint/mintNFT.js <metadata-file | --form post-file> [--t
 |---|---|
 | `<metadata-file>` | A metadata JSON file to mint. |
 | `--form <post-file>` | A mint form post. The metadata file is generated from it (from the class's template) and then minted. Give either this or a metadata file. |
-| `--out <dir>` | Where `--form` writes the generated metadata file and where the image versions go, in `<dir>/<stone_id>/` (default `generated/`). |
-| `--token umina\|achala` | The token class (default `umina`). An Achala's stones must be minted and held by the Treasury. |
-| `--force` | Mint even when the `stone_id` already has a `MINT` on the topic. |
+| `--out <dir>` | Where `--form` writes the generated metadata file and where the image versions go, in `<dir>/<umina_id>/` or `<dir>/<achala_id>/` (default `generated/`). |
+| `--token umina\|achala` | The token class (default `umina`). An Achala carries its stones in its post; none is minted for it first. |
+| `--force` | Mint even when the `umina_id` or `achala_id` already has a `MINT` on the topic. |
 | `--images-only` | Makes the image versions and stops: no network, no pinning. |
 | `--dry-run` | Checks the environment and the metadata and sends nothing; it still writes the generated metadata file. |
 
-Needs: `OPERATOR_ID`, `OPERATOR_KEY`, `SUPPLY_KEY`, the token ID, `HCS_TOPIC_ID`, `PINATA_JWT` (an Achala also `UMINA_TOKEN_ID` and `TREASURY_ID`). `HCS_SUBMIT_KEY` is needed unless the topic's submit key is the operator key (see [Signing](#signing)). `--images-only` needs none of them. See [mint-nft-token.md](mint-nft-token.md).
+Needs: `OPERATOR_ID`, `OPERATOR_KEY`, `SUPPLY_KEY`, the token ID, `HCS_TOPIC_ID`, `PINATA_JWT`. `HCS_SUBMIT_KEY` is needed unless the topic's submit key is the operator key (see [Signing](#signing)). `--images-only` needs none of them. See [mint-nft-token.md](mint-nft-token.md).
 
 #### The order: record, pin, mint, record
 
@@ -698,7 +691,7 @@ A mint writes to three places: HCS, IPFS (through Pinata) and the token. They ha
 | 2 | Pin each image version and document | IPFS | The CIDs pinned so far are printed: unpin them in Pinata. The `COMPLIANCE` event stays on the topic. |
 | 3 | Pin the metadata JSON | IPFS | As step 2. |
 | 4 | Mint one serial whose metadata is `ipfs://<metadata CID>` | Token | As step 2. |
-| 5 | `MINT` event | HCS | The NFT exists but has no `MINT`. The script prints the serial and the `ipfs://` URI so it can be recorded by hand. For an Achala, its stones are then not recorded as mounted. |
+| 5 | `MINT` event | HCS | The NFT exists but has no `MINT`. The script prints the serial and the `ipfs://` URI so it can be recorded by hand. |
 
 `COMPLIANCE` comes first because the metadata is immutable once pinned: its `compliance_proof_hcs` can only point to a message that already exists.
 
@@ -708,16 +701,17 @@ A mint writes to three places: HCS, IPFS (through Pinata) and the token. They ha
   - `main_image` (required): becomes `image`, and is not repeated in `files[]` ([chain #42](https://github.com/umina-achala/umina-achala-chain/issues/42)).
   - `images` (optional): up to 20 more photos ([chain #35](https://github.com/umina-achala/umina-achala-chain/issues/35); metadata is immutable, so add every photo at the mint).
   - `documents` (optional): receipts, permits and 3D scans, `.pdf` or `.glb`.
-- **Form post** (`--form <post-file>`): a JSON file standing in for the mint form. The script copies the class's template (`json/umina-template.json` or `json/achala-template.json`), fills it from the post, and writes it to `<out>/<stone_id>.json` (default `generated/`):
+  - An Achala's `properties.uminas`: one entry per stone, each a stone post with its own `properties` (from `umina_id` on, as an Umiña's), `attributes`, `main_image`, `images` and `documents`. A group of small stones of one type is one entry with `count` (2 or more) and `total_carats`. `properties.mounting_materials` lists what the stones are set in, as free text (`gold`, `silver`, `macramé`), each with optional `fineness`, `weight_g` and `document` (an invoice, which must be one of the Achala's `documents`).
+- **Form post** (`--form <post-file>`): a JSON file standing in for the mint form. The script copies the class's template (`json/umina-template.json` or `json/achala-template.json`), fills it from the post, and writes it to `<out>/<umina_id>.json` or `<out>/<achala_id>.json` (default `generated/`):
   - `description` and `creator` go to the top level (`creator` stays the template's, Umiña Achala, unless the post sets it to the seller or artisan).
-  - The post has **no `name`**: the mint builds it from the type and the `stone_id` ("Opal · UMINA-2026-OP-01", "Pendant, chrysocolla in silver · ACHALA-2026-PE-01") and refuses a post or metadata file that types one, as `validateMetadata.js` does ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
+  - The post has **no `name`**: the mint builds it from the type and the item's ID ("Opal · UMINA-2026-OP-01", "Pendant, chrysocolla in silver · ACHALA-2026-PE-01"; a stone of an Achala "Opal", or "Chrysocolla × 12" for a group) and refuses a post or metadata file that types one, as `validateMetadata.js` does ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
   - `attributes` (a map) becomes `attributes` pairs.
   - Every other field goes under `properties`.
   - Upload paths are made absolute, and empty fields (`null` or `""`) are removed, so a missing compliance field fails validation instead of passing as an empty string.
 
   The generated file is written even on `--dry-run`, so it can be read before minting.
 
-`properties.stone_id` decides the class and must match `--token`: `UMINA-YYYY-XX-NN` (e.g. `UMINA-2026-CH-03`) for an Umiña, `ACHALA-YYYY-XX-NN` (e.g. `ACHALA-2026-RI-01`) for an Achala. Metadata of the other class is refused, with a hint to give `--token`.
+The item's ID decides the class and must match `--token`: `properties.umina_id`, `UMINA-YYYY-XX-NN` (e.g. `UMINA-2026-CH-03`), for an Umiña; `properties.achala_id`, `ACHALA-YYYY-XX-NN` (e.g. `ACHALA-2026-RI-01`), for an Achala. Each stone of an Achala keeps its own `umina_id`, once per piece. Metadata of the other class is refused, with a hint to give `--token`.
 
 #### The photos
 
@@ -727,7 +721,7 @@ Each photo is checked from its file header before anything is written:
 - At most 25 MB and about 100 megapixels.
 - Each photo listed once.
 
-Then each photo becomes **one file** in `generated/<stone_id>/`, `01` for `main_image` and `02`, `03`, ... for `images` ([chain #42](https://github.com/umina-achala/umina-achala-chain/issues/42)). Each is turned upright from its EXIF orientation, fitted inside 1600 px on its long side (never enlarged) and written **without any metadata**, so no EXIF or GPS location of a mine reaches IPFS:
+Then each photo becomes **one file** in `generated/<umina_id>/` or `generated/<achala_id>/` (an Achala's stones in `generated/<achala_id>/<umina_id>/`), `01` for `main_image` and `02`, `03`, ... for `images` ([chain #42](https://github.com/umina-achala/umina-achala-chain/issues/42)). Each is turned upright from its EXIF orientation, fitted inside 1600 px on its long side (never enlarged) and written **without any metadata**, so no EXIF or GPS location of a mine reaches IPFS:
 
 | Photo | File | Format |
 |---|---|---|
@@ -745,50 +739,42 @@ What is pinned is the metadata with:
 - Each `properties.certifications[].document` = the `ipfs://` URI of that report, which must be one of the `documents` ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
 - `files[]`: one entry per photo in `images` (`uri`, `type`, `checksum` (its SHA-256), `metadata.description`), then one per document. The main photo is only in `image`, so a wallet that shows `image` and the images in `files[]` (HashPack does) shows each photo once; no entry has `is_default_file` ([chain #42](https://github.com/umina-achala/umina-achala-chain/issues/42)). The web site and the app resize what they need, so no thumbnails are made.
 - `properties.compliance_proof_hcs` = the `COMPLIANCE` transaction ID, and `properties.hcs_compliance_topic` = `HCS_TOPIC_ID`.
-- `name`, built from the type and the `stone_id` ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)); an Achala's stones are named by type from their `COMPLIANCE` events.
+- `name`, built from the type and the item's ID ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
+- An Achala's stones each get the same: their own `name`, `image`, `type` and `files` (photos and documents), certificate links and attributes. A mounting material's `document` becomes the `ipfs://` URI of its invoice.
 - The attributes wallets show, written from the data, replacing any hand-written ones with the same `trait_type`:
   - Umiña: `Stone Type`, `Materials` and `Form`, from `schema/stone-types.json`; with `certifications`, `Certified by` (the issuers) and `Certified grade` (from a certificate covering quality; with two, each grade names its issuer) ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)).
-  - Achala: `Piece Type`, `Metal`, `Stones` (each stone's type name, from its `COMPLIANCE` event) and `Artisan`.
-- An Achala's `properties.umina_token_id` filled from `UMINA_TOKEN_ID`. Any other value is refused.
+  - Achala: `Piece Type`, `Mounting` (each material with its fineness, "Gold 18k"), `Stones` (each stone's name) and `Artisan`; each of its stones gets an Umiña's, and a group also `Count` and `Total Weight`.
 
-Each file is pinned to Pinata (`pinFileToIPFS`) under the name `<stone_id>-<file name>`, and the same file listed twice is pinned once. The metadata is pinned with `pinJSONToIPFS` under the name `<stone_id>`. `PINATA_JWT` needs both permissions.
+Each file is pinned to Pinata (`pinFileToIPFS`) under the name `<item ID>-<file name>`, and the same file listed twice is pinned once. The metadata is pinned with `pinJSONToIPFS` under the name of the item's ID. `PINATA_JWT` needs both permissions.
 
 #### Step by step
 
 1. **Read the command line.** One of a metadata file or `--form` is required, not both. `--dry-run` and `--images-only` cannot be combined.
-2. **Check the environment** (skipped by `--images-only`). `OPERATOR_ID`, the token ID (`UMINA_TOKEN_ID` or `ACHALA_TOKEN_ID`) and `HCS_TOPIC_ID` must look like `0.0.1234`. `OPERATOR_KEY` and `SUPPLY_KEY` must be ECDSA keys. `PINATA_JWT` must be set. `HCS_SUBMIT_KEY`, if set, must be an ECDSA key. An Achala also needs `UMINA_TOKEN_ID` and `TREASURY_ID`.
+2. **Check the environment** (skipped by `--images-only`). `OPERATOR_ID`, the token ID (`UMINA_TOKEN_ID` or `ACHALA_TOKEN_ID`) and `HCS_TOPIC_ID` must look like `0.0.1234`. `OPERATOR_KEY` and `SUPPLY_KEY` must be ECDSA keys. `PINATA_JWT` must be set. `HCS_SUBMIT_KEY`, if set, must be an ECDSA key.
 3. **Generate the metadata file** from `--form`, if given.
 4. **Check the metadata**, listing every problem at once:
    - the photo and document entries;
    - that every file exists (and that `testnet/`, which is git-ignored, exists when files point into it);
-   - `stone_id` against the class;
+   - the item's ID against the class, and for an Achala each `umina_id` once;
    - each photo's header;
    - the schema (`schema/hip412-umina-schema.json` or `schema/hip412-achala-schema.json`), with placeholder `ipfs://pending` URIs since nothing has a CID yet;
-   - what a schema cannot check: stone types against the list (not deprecated, not a fossil, exactly one `host` in `materials`), and the check digits of `vendor_ruc` and `reinfo_id`.
+   - what a schema cannot check: stone types against the list (not deprecated, not a fossil, exactly one `host` in `materials`), and the check digits of `vendor_ruc` and `reinfo_id`, for an Umiña and for each stone of an Achala.
 5. **`--dry-run` stops here.** It lists the image files it would make and the documents it would pin. Nothing is written except the generated metadata file, and nothing is sent.
-6. **Make the image files** into `generated/<stone_id>/`, one per photo.
+6. **Make the image files** into the item's folder in `generated/`, one per photo.
 7. **`--images-only` stops here.** It lists what it would pin, prints the metadata it would pin (CIDs pending), and names the token and topic it would use. It needs no credentials and touches no network.
-8. **Read the provenance topic** from the mirror node. It stops if the topic does not exist or is deleted. It stops if the `stone_id` already has a `MINT` event, naming that event's sequence number and serials; `--force` mints it again anyway.
-9. **An Achala: check its stones.** For each of `properties.stones` (`stone_id` and `serial`), it reads the NFT from the mirror node and checks that:
-   - there is a `MINT` for that `stone_id` in `UMINA_TOKEN_ID` with that serial;
-   - the serial exists and is not burned;
-   - `TREASURY_ID` holds it;
-   - it is not mounted in another Achala that still exists (an Achala `MINT` that lists it, with no `BURN` of that Achala).
-
-   `--force` does **not** skip these checks.
-10. **Connect** as the operator.
-11. **Record `COMPLIANCE`** in the provenance topic and wait for its receipt.
-12. **Pin** each photo's file and each document, then the metadata JSON.
-13. **Mint.** A `TokenMintTransaction` on the class's token, with one metadata entry, the bytes of `ipfs://<metadata CID>`, signed with `SUPPLY_KEY`. The operator pays. The receipt gives the new serial: serials count up from 1 in each token, and the token's treasury holds the new NFT.
-14. **Record `MINT`** with the serial, `ref` = the mint transaction ID, and `ipfs_cid` = the metadata CID. An Achala's `MINT` adds `from_stone_ids`, which records its stones as mounted.
-15. **Print a table:** `stone_id`, `event`, `actor_id`, `ipfs_cid`, `hcs_tx_id` and the time.
+8. **Read the provenance topic** from the mirror node. It stops if the topic does not exist or is deleted. It stops if the item's `umina_id` or `achala_id` already has a `MINT` event, naming that event's sequence number and serials; `--force` mints it again anyway. An Achala's stones are not checked against Umiña NFTs or other Achalas: the maker of a piece is responsible for its stones.
+9. **Connect** as the operator.
+10. **Record `COMPLIANCE`** in the provenance topic and wait for its receipt. An Achala gets one, for the piece.
+11. **Pin** each photo's file and each document (an Achala's and each of its stones'), then the metadata JSON.
+12. **Mint.** A `TokenMintTransaction` on the class's token, with one metadata entry, the bytes of `ipfs://<metadata CID>`, signed with `SUPPLY_KEY`. The operator pays. The receipt gives the new serial: serials count up from 1 in each token, and the token's treasury holds the new NFT.
+13. **Record `MINT`** with the serial, `ref` = the mint transaction ID, and `ipfs_cid` = the metadata CID. It names the item by `umina_id` or `achala_id`; an Achala's `MINT` does not list its stones, which are in its metadata.
+14. **Print a table:** the item's ID, `event`, `actor_id`, `ipfs_cid`, `hcs_tx_id` and the time.
 
 #### Minting on testnet with the sample posts
 
 - `testnet/chrysocolla_a.json` mints `UMINA-2026-CH-99` from `chrysocolla_a1.jpg` (main image) and `chrysocolla_a1.png`–`a3.png` (three views, transparent), with `chrysocolla_a_store-receipt.pdf` and `chrysocolla_a_mining-permit.pdf`, all beside the post. `testnet/` is a symlink to the `umina-achala-testnet` repo, which holds every testnet post, image and document; it is git-ignored here, and its README has the naming convention.
-- To mint a second stone, copy the post and change its `stone_id` (e.g. `UMINA-2026-CH-98`). The same `stone_id` again is refused without `--force`, and minting it again with `--force` gives one `stone_id` two serials. To remint a stone, burn or wipe the old serial first: an Achala sale, consignment or record then uses the stone's one serial that is not burned. A stone with two serials not burned is refused, because its serial would be a guess.
-- `testnet/achala_a.json` mints `ACHALA-2026-PE-99` with `"stones": [{ "serial": 3, "stone_id": "UMINA-2026-CH-99" }]`. On a new token, change the serial to the one the Umiña mint printed (the first is 1).
-- A stone in an Achala can only be sold, consigned or burned with its Achala. To test the sale of a loose stone, mint one more stone and leave it out of every Achala.
+- To mint a second stone, copy the post and change its `umina_id` (e.g. `UMINA-2026-CH-98`). The same `umina_id` again is refused without `--force`, and minting it again with `--force` gives one `umina_id` two serials. To remint a stone, burn or wipe the old serial first.
+- `testnet/achala_a.json` mints `ACHALA-2026-PE-99`, a pendant whose `uminas` holds one chrysocolla, set in silver. It needs no Umiña minted first.
 
 **Check it** on HashScan (`https://hashscan.io/testnet/token/<token-id>/<serial>`), on the mirror node (`/api/v1/tokens/<token-id>/nfts/<serial>`: the `metadata` field is the base64 of `ipfs://<CID>`), and on any IPFS gateway (`https://gateway.pinata.cloud/ipfs/<CID>`).
 
@@ -796,7 +782,7 @@ Hedera: [Mint a token](https://docs.hedera.com/native/tokens/mint), [Submit a me
 
 ## HCS Events
 
-Every record the scripts make is one JSON message on the provenance topic (`HCS_TOPIC_ID`). The topic is the item's history: the scripts read it back from the mirror node before they act, for example to find a stone's serial, to refuse a second `MINT`, or to see whether a stone is mounted.
+Every record the scripts make is one JSON message on the provenance topic (`HCS_TOPIC_ID`). The topic is the item's history: the scripts read it back from the mirror node before they act, for example to find a serial's item ID, to refuse a second `MINT`, or to see whether a serial is burned.
 
 ### The envelope
 
@@ -806,7 +792,7 @@ Every event starts with the same fields (chain #10), followed by the event's own
 |---|---|
 | `event` | The event type, e.g. `MINT`. |
 | `schema_version` | `1`. Bumped when an event's shape changes. |
-| `stone_id` | The item's `stone_id` (`UMINA-...` or `ACHALA-...`), when there is one. |
+| `umina_id` or `achala_id` | The item's ID, in the field its prefix names: `umina_id` for `UMINA-...`, `achala_id` for `ACHALA-...`, when there is one. |
 | `token_id` | The token, `0.0.1234`. |
 | `serials` | The serials, as strings. Empty for `COMPLIANCE`, which comes before the mint. |
 | `actor_id` | The account that recorded it: the operator. |
@@ -819,19 +805,21 @@ A message must fit in one HCS message, **1024 bytes** of JSON. A larger event is
 
 | Event | Recorded by | Its own fields |
 |---|---|---|
-| `COMPLIANCE` | `mintNFT.js`, before pinning | Umiña: `stone_type`, `vendor_ruc`, `mining_concession`, `reinfo_id`, `hs_code`, and `certifications` (`issuer`, `report_no` of each) when the stone has any ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)). Achala: `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code`, `from_stone_ids`. |
-| `MINT` | `mintNFT.js`, after the mint | `ipfs_cid` (the metadata). An Achala adds `from_stone_ids`. `ref` is the mint transaction. |
-| `ISSUED_TO_OWNER` | `consignToMerchant.js` | `to_id` (the merchant) and `allowance_ref` (the allowance transaction). `ref` is the transfer to the merchant. An Achala adds `stone_id`, `from_stone_ids`, `umina_token_id` and `umina_serials`. |
-| `SALE` | `sellOwnItem.js`, `sellConsigned.js`, `recordEvent.js sale` | `seller_id`, `buyer_id`, `payment` (`on_chain` or `off_chain`) and the price (`sold_for`). An Achala adds `from_stone_ids`, `umina_token_id` and `umina_serials`. `ref` is the transfer. |
-| `TRANSFER` | `endConsignment.js` | `from_id` (the merchant), `to_id` (the Treasury), `reason: "consignment_ended"`. `ref` is the return transfer. An Achala adds its stones, as `ISSUED_TO_OWNER`. |
+| `COMPLIANCE` | `mintNFT.js`, before pinning | Umiña: `stone_type`, `vendor_ruc`, `mining_concession`, `reinfo_id`, `hs_code`, and `certifications` (`issuer`, `report_no` of each) when the stone has any ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)). Achala: one for the piece, with `piece_type`, `artisan_rna`, `vendor_ruc`, `hs_code` and `stone_count`; its stones get no `COMPLIANCE` of their own, their data is in the Achala's metadata. |
+| `MINT` | `mintNFT.js`, after the mint | `ipfs_cid` (the metadata). `ref` is the mint transaction. |
+| `ISSUED_TO_OWNER` | `consignToMerchant.js` | `to_id` (the merchant) and `allowance_ref` (the allowance transaction). `ref` is the transfer to the merchant. |
+| `SALE` | `sellOwnItem.js`, `sellConsigned.js`, `recordEvent.js sale` | `seller_id`, `buyer_id`, `payment` (`on_chain` or `off_chain`) and the price (`sold_for`). `ref` is the transfer. |
+| `TRANSFER` | `endConsignment.js` | `from_id` (the merchant), `to_id` (the Treasury), `reason: "consignment_ended"`. `ref` is the return transfer. |
 | `DELIVERED` | `recordEvent.js delivered` | The method, the time, and the proof (`signed` or `none`). `ref` is the sale. |
-| `BURN` | `adminToken.js wipe` and `burn` | `reason`, `method` (`wipe` or `burn`), and for wipe `from_id`. `ref` is the wipe or burn. Burning an Achala unmounts its stones. |
+| `BURN` | `adminToken.js wipe` and `burn` | `reason`, `method` (`wipe` or `burn`), and for wipe `from_id`. `ref` is the wipe or burn. |
+
+An Achala's events are about the one NFT, like an Umiña's: none lists its stones.
 
 How the scripts read them:
 
-- **Minted:** a `MINT` with that `stone_id` (and for a serial, that token and serial).
-- **Mounted:** a stone is mounted while an Achala `MINT` lists it in `from_stone_ids` and no `BURN` names that Achala serial. The stones get no events of their own. `from_stone_ids` in `COMPLIANCE` does not mount anything; only the `MINT` does.
-- **Stone type of a stone in an Achala:** its latest `COMPLIANCE`.
+- **Minted:** a `MINT` with that `umina_id` or `achala_id` (and for a serial, that token and serial).
+- **Item ID of a serial:** from its `MINT`.
+- **Burned:** a `BURN` that names that token and serial.
 
 ### The display topic
 
@@ -887,13 +875,12 @@ NETWORK=testnet node src/display/displayEvent.js status [--token umina|achala]
 | `--price <hbar>` | The asking price in HBAR, positive, at most 8 decimals. Required with `listed`. |
 | `unlisted <serial>` | Take the item off the site without a sale. |
 | `--reason <text>` | Why, at most 200 characters. Public and permanent: no personal data. |
-| `status` | Every item the Treasury holds, whether it is listed and at what price, and a stone mounted in an Achala. Sends nothing, and needs no operator key. |
+| `status` | Every item the Treasury holds, whether it is listed and at what price. Sends nothing, and needs no operator key. |
 | `--token umina\|achala` | The token class; default `umina` (`status`: both). |
 
 Checks before anything is sent, also on `--dry-run`:
 
-- The item has a `MINT` on the provenance topic; the event's `stone_id` comes from it.
-- `listed` refuses an Umiña mounted in an Achala that still exists: it is sold with its Achala, which is listed as one item at one price. A stone listed before it was mounted can still be unlisted.
+- The item has a `MINT` on the provenance topic; the event's `umina_id` or `achala_id` comes from it. An Achala is listed as one item at one price.
 - The NFT exists on the mirror node. For `listed`, the Treasury holds it now and it is not burned. `unlisted` only clears a listing, so it also works for an item already sold: after a sale whose `UNLISTED` failed, `unlisted <serial> --reason sold` posts it.
 - `listed` at the same price as now is refused (nothing would change); `unlisted` of an item that is not listed is refused.
 
@@ -948,10 +935,9 @@ NETWORK=testnet node src/catalog/buildCatalog.js <out-dir> [--dry-run]
 - it is not burned or wiped;
 - the Treasury holds it;
 - it has a `MINT` on the provenance topic;
-- it is not an Umiña mounted in an Achala that still exists (it is sold inside its Achala);
 - its latest display event since it last arrived in the Treasury is `LISTED`, which gives the price. An item sold and returned is listed again by hand.
 
-An Achala is in only when the Treasury still holds each of its stones. The run prints what is in, and what is left out with the reason.
+The same holds for an Umiña and an Achala: each is one NFT, and an Achala's stones are in its metadata. The run prints what is in, and what is left out with the reason.
 
 **Metadata** is read through the IPFS gateway, Pinata's public one by default (`IPFS_GATEWAY` in the env file changes it), tried 3 times. A CID already in the previous `catalog.json` in `<out-dir>` is not read again: an IPFS file never changes. Each file is checked against its schema; an item whose metadata is not valid is left out, with a warning.
 
@@ -959,7 +945,7 @@ An Achala is in only when the Treasury still holds each of its stones. The run p
 
 | File in the metadata | Copies |
 |---|---|
-| A photo (`image`, and each `image/*` file) | `thumb.webp` (fitted inside 400 px) for the cards, `display.webp` (1080 px) for the detail view; transparency kept |
+| A photo (`image`, and each `image/*` file; an Achala's and each of its stones') | `thumb.webp` (fitted inside 400 px) for the cards, `display.webp` (1080 px) for the detail view; transparency kept |
 | A 3D model (`model/gltf-binary`) | `model.glb`, unchanged |
 | A PDF document (`application/pdf`) | `document.pdf`, unchanged |
 
@@ -971,14 +957,13 @@ Each file is read through the gateway once: a copy already on disk is not read a
 
 | Field | Holds |
 |---|---|
-| `schema_version`, `network`, `built_at` | `1`, `testnet`, when it was built |
+| `schema_version`, `network`, `built_at` | `2`, `testnet`, when it was built |
 | `source` | The mirror node, gateway, token and topic IDs, the Treasury, and the last sequence number read from each topic |
 | `items[]` | Sorted by kind (`umina`, then `achala`) and serial |
-| `items[].kind`, `stone_id`, `token_id`, `serial` | The item |
-| `items[].metadata_cid`, `metadata` | Its HIP-412 metadata, as pinned |
+| `items[].kind`, `item_id`, `token_id`, `serial` | The item; `item_id` is the `umina_id` or `achala_id` of its `MINT` |
+| `items[].metadata_cid`, `metadata` | Its HIP-412 metadata, as pinned; an Achala's stones are in `metadata.properties.uminas` |
 | `items[].price` | `amount`, `currency` (HBAR), `listed_seq` and `listed_at` of its `LISTED` |
-| `items[].events[]` | Its provenance events (`seq`, `consensus_timestamp`, `event`): the `COMPLIANCE` before its `MINT`, its own events, and for a stone the Achala pieces it was mounted in |
-| `items[].stones[]` | An Achala only: each mounted stone with its metadata and events |
+| `items[].events[]` | Its provenance events (`seq`, `consensus_timestamp`, `event`): the `COMPLIANCE` before its `MINT`, and the events naming its token and serial |
 | `media` | Each copied file's `ipfs://` URI to its copies, relative to `catalog.json`: `{ thumb, display }` for a photo, `{ file }` for a model or document |
 
 Two builds with no change on the chain differ only in `built_at`.
@@ -998,7 +983,7 @@ Needs `TREASURY_ID`, `UMINA_TOKEN_ID`, `ACHALA_TOKEN_ID`, `HCS_TOPIC_ID` and `HC
 
 ### `sellOwnItem.js`
 
-Sells an item UA holds itself, straight from the Treasury, in one transfer: the buyer pays UA and the NFT goes to the buyer (an Achala with its stones). Records `SALE` on the provenance topic, then posts `UNLISTED` (reason `sold`) on the display topic, so the item leaves the site's catalog. A sale on the website ends the same way: the sale backend uses the same code (see [The sale backend](#the-sale-backend)). If either message fails after the sale has settled, the script says how to record it by hand.
+Sells an item UA holds itself, straight from the Treasury, in one transfer: the buyer pays UA and the NFT goes to the buyer (one NFT, an Umiña or an Achala). Records `SALE` on the provenance topic, then posts `UNLISTED` (reason `sold`) on the display topic, so the item leaves the site's catalog. A sale on the website ends the same way: the sale backend uses the same code (see [The sale backend](#the-sale-backend)). If either message fails after the sale has settled, the script says how to record it by hand.
 
 ```
 NETWORK=testnet node src/sale/sellOwnItem.js <serial> <price-hbar> [--token umina|achala] [--dry-run]
@@ -1008,15 +993,15 @@ NETWORK=testnet node src/sale/sellOwnItem.js <serial> <price-hbar> [--token umin
 |---|---|
 | `<serial>` | The NFT serial, held by the Treasury. |
 | `<price-hbar>` | The price in HBAR. |
-| `--token umina\|achala` | The token class (default `umina`). A stone mounted in an Achala is refused. |
+| `--token umina\|achala` | The token class (default `umina`). |
 | `--dry-run` | Make every check and show the sale; send nothing. |
 
-The provenance topic and the holders (mirror node) are read first, also on `--dry-run`: a serial the Treasury no longer holds, or one that does not exist, is refused before anything is sent.
+The provenance topic and the holders (mirror node) are read first, also on `--dry-run`: a serial with no `MINT`, a burned one, or one the Treasury no longer holds is refused before anything is sent. The `MINT` gives the item's ID for `SALE` and `UNLISTED`.
 
 Then the listing and the buyer are checked, also on `--dry-run`:
 
 - **Listing (a warning, the sale can go ahead).** The script warns when the item is not listed on the site, or is listed at another price than the one given. An item that was not listed gets `SALE` but no `UNLISTED`. The website's sale backend is stricter: it sells only listed items, at the listed price.
-- **Buyer (refused, nothing is sent).** The buyer's account must exist, have associated every token that moves (`associateToken.js buyer [--token achala]`), and hold at least the price in HBAR. UA pays the network fee, so the buyer needs only the price.
+- **Buyer (refused, nothing is sent).** The buyer's account must exist, have associated the token (`associateToken.js buyer [--token achala]`), and hold at least the price in HBAR. UA pays the network fee, so the buyer needs only the price.
 
 Needs: `OPERATOR_ID`, `OPERATOR_KEY`, `TREASURY_ID`, the token ID, `HCS_TOPIC_ID`, `HCS_DISPLAY_TOPIC_ID`, `BUYER_ID`, `BUYER_KEY`.
 
@@ -1194,14 +1179,14 @@ Records a `SALE` or `DELIVERED` event for something that already happened, after
 ```
 NETWORK=testnet node src/record/recordEvent.js sale <serial> --seller <id> --buyer <id>
   --nft-tx <tx-id> --payment <on_chain|off_chain> [--payment-tx <tx-id>]
-  [--sold-for <amount> [--currency <code>]] [--stone-id <id>]
+  [--sold-for <amount> [--currency <code>]] [--item-id <id>]
   [--token umina|achala] [--dry-run]
 ```
 
 ```
 NETWORK=testnet node src/record/recordEvent.js delivered <serial> --buyer <id>
   [--method in_person] [--delivered-at <date-time>] [--proof <file>]
-  [--stone-id <id>] [--token umina|achala] [--dry-run]
+  [--item-id <id>] [--token umina|achala] [--dry-run]
 ```
 
 | Option | Meaning |
@@ -1214,17 +1199,18 @@ NETWORK=testnet node src/record/recordEvent.js delivered <serial> --buyer <id>
 | `--method in_person` | `delivered`: how it was delivered. |
 | `--delivered-at <date-time>` | `delivered`: when. |
 | `--proof <file>` | `delivered`: a JSON file with the delivery message signed by the buyer's key (optional). |
-| `--stone-id <id>` | The item's `stone_id`, when it is not taken from its `MINT`. |
+| `--item-id <id>` | The item's `umina_id` or `achala_id`. It is taken from the serial's `MINT`; when given, it must match. |
+| `--token umina\|achala` | The token class (default `umina`). An Achala is one NFT, recorded like an Umiña. |
 
 ## Consignment
 
 See [consignment.md](consignment.md) for the flow and the 70 / 30 split.
 
-Every consignment script takes `--token umina|achala`. With `--token achala` the Achala moves with every Umiña stone in it (from its `MINT`), in one transfer of N+1 NFTs, with one allowance approval or revocation and one event naming the stones ([chain #28](https://github.com/umina-achala/umina-achala-chain/issues/28), on the `refactor-v2` branch). A stone in an Achala is refused on its own by all three. Each reads the provenance topic and checks on the mirror node that the NFTs are where they should be, also on `--dry-run`.
+Every consignment script takes `--token umina|achala`. An Achala is one NFT, consigned, sold and returned like an Umiña, with one allowance and one event. Each script takes the item's ID from the serial's `MINT`, refuses a serial with no `MINT` or a burned one, and checks on the mirror node that the NFT is where it should be, also on `--dry-run`.
 
 ### `consignToMerchant.js`
 
-Consigns an Umiña, or an Achala with its stones, to the merchant: the merchant associates the token(s), the Treasury sends the NFT(s) in one transfer, the merchant gives UA an NFT allowance on each, and one `ISSUED_TO_OWNER` is recorded. A stone mounted in an Achala is refused on its own.
+Consigns an Umiña or an Achala to the merchant: the merchant associates the token, the Treasury sends the NFT, the merchant gives UA an NFT allowance on it, and one `ISSUED_TO_OWNER` is recorded.
 
 ```
 NETWORK=testnet node src/consignment/consignToMerchant.js <serial> [--token umina|achala] [--dry-run]
@@ -1232,14 +1218,14 @@ NETWORK=testnet node src/consignment/consignToMerchant.js <serial> [--token umin
 
 | Argument / option | Meaning |
 |---|---|
-| `<serial>` | The NFT serial in the class's token, held by the Treasury (with its stones, for an Achala). |
-| `--token umina\|achala` | The token class (default `umina`). An Achala moves with its stones; the merchant associates both tokens. |
+| `<serial>` | The NFT serial in the class's token, held by the Treasury. |
+| `--token umina\|achala` | The token class (default `umina`). |
 
 Hedera: [Approve an allowance](https://docs.hedera.com/native/accounts/approve-allowance), [Transfer tokens](https://docs.hedera.com/native/tokens/transfer).
 
 ### `sellConsigned.js`
 
-Sells a consigned Umiña, or a consigned Achala with its stones, in one transfer: the buyer pays once, the merchant ends with 70% and UA with 30% after the royalty, and UA moves the NFT(s) with the merchant's allowance. Records one `SALE`. The buyer must have associated the token(s) (`associateToken.js buyer [--token achala]`).
+Sells a consigned Umiña or Achala in one transfer: the buyer pays once, the merchant ends with 70% and UA with 30% after the royalty, and UA moves the NFT with the merchant's allowance. Records one `SALE`. The buyer must have associated the token (`associateToken.js buyer [--token achala]`).
 
 ```
 NETWORK=testnet node src/consignment/sellConsigned.js <serial> <price-hbar> [--token umina|achala] [--dry-run]
@@ -1247,15 +1233,15 @@ NETWORK=testnet node src/consignment/sellConsigned.js <serial> <price-hbar> [--t
 
 | Argument / option | Meaning |
 |---|---|
-| `<serial>` | The NFT serial in the class's token, held by the merchant (with its stones, for an Achala). |
-| `--token umina\|achala` | The token class (default `umina`). With `achala`, `sellConsigned.js` sizes the merchant's leg for two royalties, one per token (77.78 / 22.22 on 100, then 70 / 30; [chain #28](https://github.com/umina-achala/umina-achala-chain/issues/28), `achala-split-k2` branch). |
+| `<serial>` | The NFT serial in the class's token, held by the merchant. |
+| `--token umina\|achala` | The token class (default `umina`). One NFT moves, so one royalty is charged, for an Achala as for an Umiña. |
 | `<price-hbar>` | The price in HBAR. `--dry-run` shows what each side is paid and ends with. |
 
 Hedera: [Transfer tokens](https://docs.hedera.com/native/tokens/transfer), [Custom token fees](https://docs.hedera.com/native/tokens/custom-fees).
 
 ### `endConsignment.js`
 
-Ends a consignment: the merchant revokes UA's allowance and returns the NFT(s) to the Treasury in one transfer, recorded as one `TRANSFER`. An Achala ends with its stones.
+Ends a consignment: the merchant revokes UA's allowance and returns the NFT to the Treasury, recorded as one `TRANSFER`.
 
 ```
 NETWORK=testnet node src/consignment/endConsignment.js <serial> [--token umina|achala] [--keep] [--dry-run]
@@ -1263,7 +1249,7 @@ NETWORK=testnet node src/consignment/endConsignment.js <serial> [--token umina|a
 
 | Argument / option | Meaning |
 |---|---|
-| `<serial>` | The NFT serial in the class's token, held by the merchant (with its stones, for an Achala). |
+| `<serial>` | The NFT serial in the class's token, held by the merchant. |
 | `--token umina\|achala` | The token class (default `umina`). |
 | `--keep` | Only revoke the allowance: the merchant keeps the NFT and UA can no longer sell it. No event is recorded. |
 
@@ -1290,7 +1276,7 @@ NETWORK=testnet node src/testnet/transferBetweenWallets.js 3,4 --from buyer --hb
 ```
 
 ```
-NETWORK=testnet node src/testnet/transferBetweenWallets.js 2 --token achala --from buyer           # the Achala with its stones
+NETWORK=testnet node src/testnet/transferBetweenWallets.js 2 --token achala --from buyer           # an Achala, one NFT
 ```
 
 | Argument / option | Meaning |
@@ -1298,7 +1284,7 @@ NETWORK=testnet node src/testnet/transferBetweenWallets.js 2 --token achala --fr
 | `<serial>[,<serial>...]` | The NFT serial. Several Umiña serials move in one transfer; an Achala takes one. |
 | `--from merchant\|buyer` | The sender (`MERCHANT_ID`/`MERCHANT_KEY` or `BUYER_ID`/`BUYER_KEY`). It is the operator and pays the network fee. |
 | `--to merchant\|buyer` | The receiver, who also signs. Defaults to the other wallet. |
-| `--token umina\|achala` | The token class (default `umina`). An Achala moves with every Umiña in it (from its `MINT`); an Umiña mounted in an Achala is refused. |
+| `--token umina\|achala` | The token class (default `umina`). An Achala is one NFT. |
 | `--hbar <amount>` | The receiver pays this to the sender in the same transaction, so the royalty applies to it. Without it no HBAR moves and the receiver pays the fallback fee. |
 | `--dry-run` | Reads the topic and the holders and sends nothing. |
 
