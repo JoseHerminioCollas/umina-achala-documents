@@ -86,7 +86,7 @@ In `.env.testnet`, besides the operator, treasury and role keys:
 - **`HCS_SUBMIT_KEY` and `HCS_ADMIN_KEY`**: set both. This run uses a separate key for each, generated with OpenSSL, to practise mainnet ([create-hcs-topic.md](create-hcs-topic.md), "Getting one", option 3). They are keys, not accounts, so they need no HBAR. On testnet the operator key is also allowed.
 - **`UMINA_TOKEN_ID`, `ACHALA_TOKEN_ID`, `HCS_TOPIC_ID`**: leave them empty. Steps 1 and 2 fill them.
 - **`MERCHANT_ID`, `MERCHANT_KEY`, `BUYER_ID`, `BUYER_KEY`**: two testnet accounts with ECDSA keys, each with a little HBAR. The buyer pays for the sales in step 6. See [Test accounts](#test-accounts) below.
-- **`PINATA_JWT`**: a key allowed to use both `pinFileToIPFS` and `pinJSONToIPFS`.
+- **`PINATA_JWT`**: a key allowed to use `pinFileToIPFS` and `pinJSONToIPFS` (to mint), and `unpin` and `pinList` (for `unpinBurned.js`).
 
 #### Test accounts
 
@@ -597,11 +597,14 @@ NETWORK=testnet node src/pinata/unpinBurned.js [--dry-run]
 - It reads every NFT of the Umiña and Achala tokens from the mirror node, burned ones included, and each one's metadata through the IPFS gateway.
 - **A CID any existing NFT uses is kept.** A document pinned again for a new mint has the same CID as the old one, so it stays pinned.
 - If the metadata of an existing NFT cannot be read, it stops and unpins nothing.
-- A burned NFT whose metadata cannot be read (already unpinned) has only its metadata file checked.
-- The metadata is read 4 files at a time, with a line per NFT: the public gateway takes seconds per file, so about a minute for 30 NFTs.
-- `--dry-run` lists the CIDs, with the NFTs that used them, and does not call Pinata.
-- A real run unpins each CID with one call, given up after 30 seconds. A CID the account does not pin (already unpinned, or pinned by another account) is reported and skipped. No pin list is read, so the key needs only the `unpin` scope.
-- Needs `UMINA_TOKEN_ID`, `ACHALA_TOKEN_ID` and `PINATA_JWT`. Nothing is sent to Hedera.
+- **A burned NFT whose metadata cannot be read** is looked up in the account's pin list:
+  - Not pinned: an earlier run unpinned it, and there is nothing to do.
+  - Still pinned: the gateway failed, so its photos and documents are not known. Nothing of that NFT is unpinned, not even its metadata file, and the run ends with a non-zero exit naming it. Run the script again later to finish it.
+- The metadata is read 2 files at a time, with a line per NFT: the public gateway takes seconds per file, so a minute or two for 30 NFTs.
+- **The gateway's rate limit** (HTTP 429, too many requests) is waited out: the script waits as long as the gateway's `Retry-After` header says, or longer after each 429 in a row (10 s, 20 s, 40 s, at most 2 minutes), and gives up after 5 waits for one file. A 429 does not count as one of the 3 tries a failed read gets. Setting `IPFS_GATEWAY` to a dedicated gateway avoids the public one's limit.
+- `--dry-run` lists the CIDs, with the NFTs that used them, and unpins nothing. It still reads the pin list for burned NFTs whose metadata cannot be read.
+- A real run unpins each CID with one call, given up after 30 seconds. A CID the account does not pin (already unpinned, or pinned by another account) is reported and skipped.
+- Needs `UMINA_TOKEN_ID`, `ACHALA_TOKEN_ID` and `PINATA_JWT`, with the `unpin` and `pinList` scopes. Nothing is sent to Hedera.
 
 ## Topics
 

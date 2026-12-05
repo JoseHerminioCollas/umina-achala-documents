@@ -122,7 +122,7 @@ NETWORK=testnet node src/mint/mintNFT.js --form testnet/achala_a.json --token ac
 | `achala_id` | `ACHALA-YYYY-XX-NN`, e.g. `ACHALA-2026-RI-01` (the piece's ID; the HCS events name it by `achala_id`) |
 | `piece_type` | `ring`, `pendant`, `necklace`, `earrings`, `bracelet` or `brooch` |
 | `uminas` | One or more stones, no maximum. In the post, each is a stone post like an Umiña's: `properties` (from `umina_id` on), `attributes`, `main_image`, `images`, `documents`. Each `umina_id` once per piece. A group of small stones of one type is one entry with `count` (2 or more) and `total_carats` |
-| `mounting_materials` | Optional. What the stones are set in, each `{ type, fineness, weight_g, document }`: `type` is free text (`gold`, `silver`, `macramé`), the rest optional; `document` is an invoice that must be one of the Achala's `documents` |
+| `mounting_materials` | Required, at least one. What the stones are set in (a stone with no mounting is a stone: mint it as an Umiña), each `{ type, fineness, weight_g, document }`: `type` is free text (`gold`, `silver`, `macramé`), the rest optional; `document` is an invoice that must be one of the Achala's `documents` |
 | `technique`, `artisan_rna` | Required (how it was made; the artisan's Registro Nacional del Artesano) |
 | `hs_code`, `jurisdiction`, `legal_uri` | Required; jewelry of precious metal 7113.19 (silver 7113.11), of stones 7116.20, to confirm ([documents #1](https://github.com/umina-achala/umina-achala-documents/issues/1)) |
 | `vendor_name`, `vendor_ruc` | Required; the RUC's check digit verified as for an Umiña |
