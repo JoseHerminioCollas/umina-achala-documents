@@ -14,6 +14,7 @@ Documents for Umiña Achala (UA): Peruvian stones (Umiña) and jewelry (Achala) 
 - [metadata.md](metadata.md): the metadata of an item (HIP-412) and its fields.
 - [nft-transfers-and-sales.md](nft-transfers-and-sales.md): transfers, sales, royalties, the catalog and buying on the site with HashPack.
 - [consignment.md](consignment.md): the consignment model, a merchant's items sold through UA with a 70 / 30 split.
+- [delivery.md](delivery.md): how a sold item reaches the buyer: by hand, by courier in Peru, then abroad.
 - [scripts.md](scripts.md): the chain scripts, their options, and the setup to run them.
 
 ## Legal and Compliance
