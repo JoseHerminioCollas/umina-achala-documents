@@ -35,7 +35,7 @@ The mint's input file names its photos in `main_image` and `images` and its docu
 | :--- | :--- | :--- |
 | `name` | String | Built by the mint from the stone type and `umina_id`, e.g. "Chrysocolla · UMINA-2026-CH-03"; never typed in the post ([chain #38](https://github.com/umina-achala/umina-achala-chain/issues/38)). |
 | `creator` | String | The seller or the artisan, as the merchant chooses; "Umiña Achala" for UA's own items. Set from the mint form ([chain #31](https://github.com/umina-achala/umina-achala-chain/issues/31)). |
-| `description` | String | Narrative of provenance, geology, and compliance. |
+| `description` | String | Narrative of provenance, geology, and compliance, and the marks that identify the specimen, such as its visible inclusions. |
 | `image` | URI | Immutable IPFS link to the primary visual asset. |
 | `type` | String | MIME type of the media (e.g., `image/jpg`). |
 | `format` | String | Metadata version, fixed at `HIP412@2.0.0`. |

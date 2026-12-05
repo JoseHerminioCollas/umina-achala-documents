@@ -21,7 +21,7 @@ Umiña Achala strictly prohibits the tokenization of items classified as Nationa
 - **Taxation:** International exports of stones are generally exempt from IGV (General Sales Tax) under Peruvian export law, provided all SUNAT protocols are met.
 
 ## 5. Metadata and Physical Pairing
-- **Digital-Physical Bond:** NFT metadata (HIP-412 compliant) includes optical fingerprints (inclusions) stored on IPFS.
+- **Digital-Physical Bond:** NFT metadata (HIP-412 compliant), stored on IPFS, identifies the specimen: its photos, weight and measurements, and its visible inclusions described in the `description`.
 - **Verification:** Any tampering with the physical stone or its associated "Umiña ID Card" nullifies the digital provenance record. Mismatches invalidate provenance.
 
 ## 6. Disclaimer of Liability
